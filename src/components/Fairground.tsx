@@ -1,0 +1,439 @@
+import React, { useEffect, useRef, useCallback } from 'react';
+import Avatar from './Avatar';
+import NPC from './NPC';
+import DialogueBox from './DialogueBox';
+import { useGame, Direction, Position } from '../contexts/GameContext';
+import { booths, junimos } from '../data/gameData';
+
+type FairgroundProps = {
+  // Props if needed
+};
+
+// --- Zoom Configuration ---
+const ZOOM_FACTOR = 2;
+
+const Fairground: React.FC<FairgroundProps> = () => {
+  const {
+    setPlayerPosition,
+    worldSize,
+    viewportSize, // Represents the actual container size on screen (e.g., 800x600)
+    cameraPosition,
+    setCameraPosition,
+    junimosFound,
+    addFoundJunimo,
+    setDirection,
+    setIsMoving,
+    isMoving,
+    playerPosition // Needed for minimap/debug
+  } = useGame();
+  
+  const keysPressed = useRef<Set<string>>(new Set());
+  const animationFrameId = useRef<number | null>(null);
+  
+  // --- Constants ---
+  const MOVEMENT_SPEED = 5;
+  const SPRITE_FRAME_WIDTH = 16; // Match Avatar.tsx
+  const SPRITE_FRAME_HEIGHT = 25; // Match Avatar.tsx
+  const SCALE = 2; // Match Avatar.tsx
+  const AVATAR_WIDTH = SPRITE_FRAME_WIDTH * SCALE; // Used for collision bounds
+  const AVATAR_HEIGHT = SPRITE_FRAME_HEIGHT * SCALE; // Used for collision bounds
+
+  // Calculate the actual world area being displayed due to zoom
+  const displayAreaWidth = viewportSize.width / ZOOM_FACTOR;
+  const displayAreaHeight = viewportSize.height / ZOOM_FACTOR;
+
+  // --- Camera Centering (Adjusted for Zoom) ---
+  useEffect(() => {
+    // Center based on the *displayed* world area dimensions
+    const targetCameraX = playerPosition.x - displayAreaWidth / 2;
+    const targetCameraY = playerPosition.y - displayAreaHeight / 2;
+    
+    // Clamp camera position so the displayArea stays within world bounds
+    const clampedCameraX = Math.max(0, Math.min(worldSize.width - displayAreaWidth, targetCameraX));
+    const clampedCameraY = Math.max(0, Math.min(worldSize.height - displayAreaHeight, targetCameraY));
+
+    // Only update if camera actually moved significantly (optional micro-optimization)
+    if (Math.abs(clampedCameraX - cameraPosition.x) > 0.1 || Math.abs(clampedCameraY - cameraPosition.y) > 0.1) {
+      setCameraPosition({ x: clampedCameraX, y: clampedCameraY });
+    }
+  }, [playerPosition, setCameraPosition, worldSize, displayAreaWidth, displayAreaHeight, cameraPosition.x, cameraPosition.y]); // Added camera pos to deps for the check
+
+  // --- Movement Loop ---
+  const movePlayer = useCallback(() => {
+    setPlayerPosition((prevPos: Position) => {
+      let dx = 0;
+      let dy = 0;
+
+      if (keysPressed.current.has('w') || keysPressed.current.has('arrowup')) dy -= MOVEMENT_SPEED;
+      if (keysPressed.current.has('s') || keysPressed.current.has('arrowdown')) dy += MOVEMENT_SPEED;
+      if (keysPressed.current.has('a') || keysPressed.current.has('arrowleft')) dx -= MOVEMENT_SPEED;
+      if (keysPressed.current.has('d') || keysPressed.current.has('arrowright')) dx += MOVEMENT_SPEED;
+
+      // Normalize diagonal speed
+      if (dx !== 0 && dy !== 0) {
+        const factor = MOVEMENT_SPEED / Math.sqrt(dx*dx + dy*dy);
+        dx *= factor;
+        dy *= factor;
+      }
+
+      const newX = prevPos.x + dx;
+      const newY = prevPos.y + dy;
+
+      const clampedX = Math.max(0, Math.min(worldSize.width - AVATAR_WIDTH, newX));
+      const clampedY = Math.max(0, Math.min(worldSize.height - AVATAR_HEIGHT, newY));
+
+      return (clampedX !== prevPos.x || clampedY !== prevPos.y)
+        ? { x: clampedX, y: clampedY }
+        : prevPos;
+    });
+    animationFrameId.current = requestAnimationFrame(movePlayer);
+  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT]);
+
+  // --- Keyboard Listeners & Loop Control ---
+  useEffect(() => {
+    const movementKeys = new Set(['w', 'arrowup', 's', 'arrowdown', 'a', 'arrowleft', 'd', 'arrowright']);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!movementKeys.has(key) || keysPressed.current.has(key)) return;
+
+      keysPressed.current.add(key);
+      const numMovementKeys = [...keysPressed.current].filter(k => movementKeys.has(k)).length;
+
+      let newDirection: Direction = 'down'; // Default if somehow no direction matches
+      if (key === 'w' || key === 'arrowup') newDirection = 'up';
+      else if (key === 's' || key === 'arrowdown') newDirection = 'down';
+      else if (key === 'a' || key === 'arrowleft') newDirection = 'left';
+      else if (key === 'd' || key === 'arrowright') newDirection = 'right';
+      
+      setDirection(newDirection);
+      
+      if (numMovementKeys > 0 && !isMoving) { // Check current state before setting
+          setIsMoving(true); 
+      }
+      
+      if (animationFrameId.current === null) {
+          animationFrameId.current = requestAnimationFrame(movePlayer);
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (!movementKeys.has(key)) return;
+      
+      keysPressed.current.delete(key);
+
+      const remainingMovementKeys = [...keysPressed.current].filter(k => movementKeys.has(k));
+      
+      if (remainingMovementKeys.length === 0) {
+        setIsMoving(false);
+        if (animationFrameId.current !== null) {
+           cancelAnimationFrame(animationFrameId.current);
+           animationFrameId.current = null;
+        }
+      } else {
+        // Update direction based on last remaining key
+        const lastRemainingKey = remainingMovementKeys[remainingMovementKeys.length - 1]; 
+        let newDirection: Direction = 'down'; // Default
+        if (lastRemainingKey === 'w' || lastRemainingKey === 'arrowup') newDirection = 'up';
+        else if (lastRemainingKey === 's' || lastRemainingKey === 'arrowdown') newDirection = 'down';
+        else if (lastRemainingKey === 'a' || lastRemainingKey === 'arrowleft') newDirection = 'left';
+        else if (lastRemainingKey === 'd' || lastRemainingKey === 'arrowright') newDirection = 'right';
+        setDirection(newDirection);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    
+    // Initial check/start loop if needed
+    if ([...keysPressed.current].filter(k => movementKeys.has(k)).length > 0) {
+       setIsMoving(true);
+       animationFrameId.current = requestAnimationFrame(movePlayer);
+    }
+
+    // Cleanup
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      if (animationFrameId.current !== null) {
+         cancelAnimationFrame(animationFrameId.current);
+         animationFrameId.current = null;
+      }
+      keysPressed.current.clear();
+      // Avoid setting state in cleanup if component might unmount rapidly
+      // setIsMoving(false); 
+    };
+  }, [setDirection, setIsMoving, movePlayer]); // Dependencies are stable setters/callbacks
+
+  // Style for the fairground area (viewport)
+  const fairgroundStyle: React.CSSProperties = {
+    position: 'relative',
+    width: `${viewportSize.width}px`,
+    height: `${viewportSize.height}px`,
+    backgroundColor: '#88b040', // Stardew Valley-ish green
+    margin: '0 auto',
+    border: '2px solid #654321',
+    overflow: 'hidden',
+  };
+
+  // Style for the world area (inner content that moves)
+  const worldStyle: React.CSSProperties = {
+    position: 'absolute',
+    width: `${worldSize.width}px`,
+    height: `${worldSize.height}px`,
+    // Translate based on camera, then scale
+    transform: `scale(${ZOOM_FACTOR}) translate(${-cameraPosition.x}px, ${-cameraPosition.y}px)`,
+    transformOrigin: 'top left', // Scale from the top-left corner
+  };
+
+  // Create a grid pattern for the grass using box-shadow
+  const grassPatternStyle: React.CSSProperties = {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundImage: 
+      'linear-gradient(#7aa035 1px, transparent 1px), linear-gradient(90deg, #7aa035 1px, transparent 1px)',
+    backgroundSize: '20px 20px',
+    opacity: 0.5,
+    width: '100%',
+    height: '100%',
+  };
+
+  // Create some decoration for the fairground
+  const decorations = [
+    { top: 50, left: 50, size: 30, color: '#F1C40F' },  // Yellow decoration
+    { top: 150, left: 700, size: 25, color: '#E74C3C' }, // Red decoration
+    { top: 400, left: 200, size: 40, color: '#3498DB' }, // Blue decoration
+    { top: 500, left: 600, size: 35, color: '#2ECC71' }, // Green decoration
+    // Add more decorations throughout the larger world
+    { top: 800, left: 800, size: 45, color: '#9B59B6' }, // Purple decoration
+    { top: 1200, left: 300, size: 35, color: '#F39C12' }, // Orange decoration
+    { top: 1500, left: 1500, size: 50, color: '#16A085' }, // Teal decoration
+    { top: 700, left: 1600, size: 40, color: '#E74C3C' }, // Red decoration
+  ];
+
+  // Handle Junimo click
+  const handleJunimoClick = (junimoId: string) => {
+    addFoundJunimo(junimoId);
+  };
+
+  // Create booth elements from the game data
+  const boothElements = Object.values(booths).map((booth) => (
+    <div 
+      key={booth.id}
+      style={{
+        position: 'absolute',
+        top: `${booth.position.y}px`,
+        left: `${booth.position.x}px`,
+        width: '60px',
+        height: '60px',
+        backgroundColor: '#8B4513', // Booth color
+        border: '3px solid #654321',
+        borderRadius: '5px',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        color: 'white',
+        fontWeight: 'bold',
+        fontSize: '10px',
+        boxShadow: '0 3px 6px rgba(0,0,0,0.3)',
+        cursor: 'pointer',
+      }}
+    >
+      {booth.name}
+    </div>
+  ));
+
+  // Create NPC elements from the game data
+  const npcElements = Object.values(booths).map((booth) => (
+    <NPC 
+      key={`npc-${booth.id}`}
+      characterId={booth.characterId}
+      position={{
+        x: booth.position.x,
+        y: booth.position.y - 80, // Position NPC above the booth
+      }}
+      onInteract={() => {
+        console.log(`Interacted with NPC at ${booth.name}`);
+        // Here you could trigger mini-games or other booth-specific actions
+      }}
+    />
+  ));
+
+  // Create Junimo elements
+  const junimoElements = junimos
+    .filter(junimo => !junimosFound.includes(junimo.id))
+    .map((junimo) => (
+      <div
+        key={junimo.id}
+        onClick={() => handleJunimoClick(junimo.id)}
+        style={{
+          position: 'absolute',
+          top: `${junimo.position.y}px`,
+          left: `${junimo.position.x}px`,
+          width: '30px',
+          height: '30px',
+          backgroundColor: junimo.color,
+          borderRadius: '50%',
+          boxShadow: '0 0 10px rgba(0,0,0,0.3)',
+          cursor: 'pointer',
+          animation: 'bounce 1s infinite alternate',
+        }}
+      />
+    ));
+
+  // Minimap configuration
+  const minimapSize = 150;
+  const minimapScale = minimapSize / Math.max(worldSize.width, worldSize.height);
+  
+  // Minimap styles
+  const minimapStyle: React.CSSProperties = {
+    position: 'absolute',
+    bottom: '10px',
+    left: '10px',
+    width: `${minimapSize}px`,
+    height: `${minimapSize}px`,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    border: '2px solid #654321',
+    borderRadius: '5px',
+    overflow: 'hidden',
+    zIndex: 100,
+  };
+  
+  // Viewport indicator on minimap
+  const viewportIndicatorStyle: React.CSSProperties = {
+    position: 'absolute',
+    top: `${cameraPosition.y * minimapScale}px`,
+    left: `${cameraPosition.x * minimapScale}px`,
+    width: `${displayAreaWidth * minimapScale}px`, // Use displayAreaWidth
+    height: `${displayAreaHeight * minimapScale}px`, // Use displayAreaHeight
+    border: '2px solid white',
+    boxSizing: 'border-box',
+  };
+  
+  // Player indicator on minimap
+  const playerIndicatorStyle: React.CSSProperties = {
+    position: 'absolute',
+    top: `${playerPosition.y * minimapScale}px`,
+    left: `${playerPosition.x * minimapScale}px`,
+    width: '6px',
+    height: '6px',
+    backgroundColor: 'red',
+    borderRadius: '50%',
+    transform: 'translate(-50%, -50%)',
+    zIndex: 101,
+  };
+
+  // Booth indicators on minimap
+  const boothIndicators = Object.values(booths).map((booth) => (
+    <div
+      key={`minimap-${booth.id}`}
+      style={{
+        position: 'absolute',
+        top: `${booth.position.y * minimapScale}px`,
+        left: `${booth.position.x * minimapScale}px`,
+        width: '4px',
+        height: '4px',
+        backgroundColor: '#8B4513',
+        transform: 'translate(-50%, -50%)',
+      }}
+    />
+  ));
+
+  return (
+    <div className="fairground" style={fairgroundStyle}>
+      <div className="world" style={worldStyle}>
+        {/* Grass pattern */}
+        <div style={grassPatternStyle}></div>
+        
+        {/* Decorations */}
+        {decorations.map((dec, index) => (
+          <div
+            key={index}
+            style={{
+              position: 'absolute',
+              top: `${dec.top}px`,
+              left: `${dec.left}px`,
+              width: `${dec.size}px`,
+              height: `${dec.size}px`,
+              backgroundColor: dec.color,
+              borderRadius: '50%',
+              boxShadow: '0 0 10px rgba(0,0,0,0.3)',
+            }}
+          />
+        ))}
+        
+        {/* Booths */}
+        {boothElements}
+        
+        {/* NPCs */}
+        {npcElements}
+        
+        {/* Junimos */}
+        {junimoElements}
+        
+        {/* Avatar */}
+        <Avatar />
+      </div>
+      
+      {/* Minimap */}
+      <div style={minimapStyle}>
+        {/* World representation */}
+        <div 
+          style={{ 
+            width: `${worldSize.width * minimapScale}px`, 
+            height: `${worldSize.height * minimapScale}px`,
+            backgroundColor: '#88b040',
+            position: 'relative',
+          }}
+        >
+          {/* Booth indicators */}
+          {boothIndicators}
+          
+          {/* Viewport indicator */}
+          <div style={viewportIndicatorStyle}></div>
+          
+          {/* Player indicator */}
+          <div style={playerIndicatorStyle}></div>
+        </div>
+      </div>
+      
+      {/* Dialogue Box */}
+      <DialogueBox />
+      
+      {/* Debug info */}
+      <div style={{ position: 'absolute', top: '10px', left: '10px', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '5px', zIndex: 100 }}>
+        Position: x={playerPosition.x.toFixed(0)}, y={playerPosition.y.toFixed(0)}
+        <br />
+        Camera: x={cameraPosition.x.toFixed(0)}, y={cameraPosition.y.toFixed(0)}
+        <br />
+        Junimos Found: {junimosFound.length}/{junimos.length}
+      </div>
+      
+      {/* Controls help */}
+      <div style={{ position: 'absolute', top: '10px', right: '10px', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '5px', zIndex: 100 }}>
+        Controls: WASD or Arrow Keys to move
+      </div>
+
+      {/* Add some CSS animations */}
+      <style>
+        {`
+          @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+          }
+          
+          @keyframes pulse {
+            from { transform: translateX(-50%) scale(0.8); }
+            to { transform: translateX(-50%) scale(1.2); }
+          }
+        `}
+      </style>
+    </div>
+  );
+};
+
+export default Fairground; 

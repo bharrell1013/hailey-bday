@@ -1,0 +1,165 @@
+﻿React Implementation Plan: Personalized Stardew Valley Fair
+Project Goal: Create an interactive Stardew Valley Fair-themed game where the player can walk around, interact with booths run by personalized PNG characters, play mini-games, collect items related to personal inside jokes and journey milestones, and discover hidden messages.
+I. Core Game Structure & Global State
+1. App.js (Main Application Component)
+   * Responsibilities:
+      * Overall layout container.
+      * Manages global game state (or initializes Context providers).
+      * Handles routing or view switching if different major sections are introduced (e.g., Title Screen, Fairground, Game Over/Birthday Message Screen). For simplicity, we can start with just the Fairground.
+      * Manages global audio (background music, master sound effects toggle).
+   * Global State (to be managed here or via React Context):
+      * playerAvatarState: { position: { x, y }, currentSprite: 'path/to/sprite.png' }
+      * playerInventory: [{ itemId: 'jokeItem1', name: 'The Lost Sock', icon: 'path/to/sock.png', description: 'A relic from the great laundry mystery of 2023.' }] (Array of collected item objects).
+      * activeMiniGame: null or an object identifying the active game (e.g., { type: 'slingshot', boothId: 'booth1' }). This will control modal display for mini-games.
+      * boothStates: An object mapping booth IDs to their status (e.g., { booth1: { gamePlayed: false, characterDialogueStage: 0 } }).
+      * junimosFound: An array of IDs of Junimos that have been clicked.
+      * gameSettings: { musicOn: true, sfxOn: true }.
+      * currentDialogue: { speaker: 'Character Name', textLines: ['Hello!', 'Welcome to my booth.'], isVisible: false }.
+2. React Context (Recommended for Global State Management):
+   * GameContext: Provides playerAvatarState, playerInventory, activeMiniGame, boothStates, junimosFound, and functions to update them.
+   * SettingsContext: Provides gameSettings and functions to update them.
+   * DialogueContext: Provides currentDialogue and functions to show/hide/update dialogue.
+II. Fairground Environment & Avatar
+1. Fairground.js
+   * Responsibilities:
+      * Renders the main fairground scene (background image, static decorative elements).
+      * Renders Avatar.js.
+      * Renders all Booth.js components at their designated positions.
+      * Renders all Junimo.js components at their hidden positions.
+      * Handles avatar movement logic (e.g., listens for keyboard input, updates playerAvatarState.position via Context).
+      * Handles collision detection (simple bounding box) between avatar and booths/Junimos to enable interaction prompts or trigger events.
+   * Local State:
+      * Could manage a grid or waypoints for avatar movement if not purely free-form.
+      * interactionTarget: Stores the ID of the booth/Junimo the avatar is currently able to interact with.
+2. Avatar.js
+   * Responsibilities:
+      * Displays the player's avatar PNG/sprite based on playerAvatarState.currentSprite and playerAvatarState.position from Context.
+      * Handles avatar animation if applicable (e.g., walking frames).
+   * Props: None (consumes from GameContext).
+III. Interactive Booths & Characters
+1. Booth.js (Generic Booth Container)
+   * Responsibilities:
+      * Renders the visual representation of a booth (image/sprite).
+      * Renders its assigned Character.js component.
+      * Determines its interactive state based on avatar proximity (from Fairground.js or by checking avatar position from Context).
+      * Handles click interaction:
+         * Initiates dialogue with its character via DialogueContext.
+         * Triggers its specific mini-game by setting activeMiniGame in GameContext.
+   * Props:
+      * boothId: Unique identifier.
+      * boothData: { name: "Grange Display of Inside Jokes", position: {x,y}, characterId: 'char1', miniGameType: 'memory', rewardItemId: 'itemX', initialDialogue: [...] }.
+   * Local State:
+      * isActivePrompt: Boolean (to show "Press E to interact" or similar).
+2. Character.js
+   * Responsibilities:
+      * Displays the PNG character image at a booth.
+      * May have simple idle animations (e.g., slight bobbing).
+   * Props:
+      * characterData: { id: 'char1', name: 'Your Girlfriend', pngPath: 'path/to/gf.png', dialogues: { greeting: [...], gameWin: [...], gameLoss: [...] } }.
+3. DialogueBox.js
+   * Responsibilities:
+      * Displays dialogue text provided via DialogueContext.
+      * Handles multi-line text and a "next" button to advance dialogue.
+      * Shows speaker's name if provided.
+   * Props: None (consumes from DialogueContext).
+IV. Mini-Games
+1. MiniGameModal.js (Container for all mini-games)
+   * Responsibilities:
+      * Displays as a modal when activeMiniGame in GameContext is not null.
+      * Conditionally renders the specific mini-game component (SlingshotGame.js, FishingGame.js, MemoryGame.js) based on activeMiniGame.type.
+      * Provides a "Close" or "Quit Game" button.
+      * Passes down relevant data like boothId and callbacks for game completion.
+   * Props: None (consumes from GameContext).
+2. SlingshotGame.js
+   * Responsibilities:
+      * Game logic: target generation, hit detection, scoring, timer.
+      * Renders targets (could be icons related to jokes), slingshot UI.
+      * Handles player input (mouse clicks on targets).
+      * On completion, calls a callback to update playerInventory (via Context) with the rewardItemId and update boothStates.
+   * Props: onGameComplete(itemId), boothId.
+   * Local State: score, timeLeft, targets: [{id, x, y, type}], gameState ('playing', 'won', 'lost').
+3. FishingGame.js
+   * Responsibilities:
+      * Game logic: "fish" movement, timing bar/mechanism, catch success/failure.
+      * Renders fishing UI (water, fishing rod, moving bar/icon).
+      * Handles player input (timed click).
+      * On completion, calls onGameComplete.
+   * Props: onGameComplete(itemId), boothId.
+   * Local State: fishPosition, catchProgress, timeLeft, gameState.
+4. MemoryGame.js
+   * Responsibilities:
+      * Game logic: card shuffling, pair matching, tracking flips.
+      * Renders a grid of cards (backs initially, revealing PNGs/joke icons on click).
+      * Handles player input (card clicks).
+      * On completion, calls onGameComplete.
+   * Props: onGameComplete(itemId), boothId, cardData: [{id, imagePath, pairId}].
+   * Local State: cards: [{id, imagePath, isFlipped, isMatched}], flippedCards: [], pairsFound, gameState.
+V. Special Booths & Interactions
+1. FortuneTellerBooth.js (Can be a configuration of Booth.js)
+   * Responsibilities:
+      * On interaction, instead of a mini-game, triggers a fortune.
+      * Selects a random fortune (from a predefined list of inside jokes/funny fortunes).
+      * Displays fortune via DialogueContext.
+   * Data: fortunes: ["You will soon misplace your keys... again.", "A surprise pizza is in your near future."]
+2. PhotoBooth.js (Optional, as per user's "maybe")
+   * Responsibilities:
+      * Allows selection of available PNG characters (pre-loaded).
+      * Allows dragging and positioning these PNGs onto a backdrop image.
+      * "Snap" button (could just freeze the scene, no actual image saving needed for simplicity).
+   * Local State: placedCharacters: [{pngPath, x, y, scale}], selectedBackground.
+VI. Collectibles & UI Elements
+1. Junimo.js
+   * Responsibilities:
+      * Renders a Junimo image at a specific (often hidden) location.
+      * Handles click interaction:
+         * Reveals a sweet message or inside joke via DialogueContext.
+         * Updates junimosFound in GameContext to prevent re-triggering or change appearance.
+   * Props: junimoId, position, message.
+   * Local State: hasBeenClicked (or derive from junimosFound in Context).
+2. InventoryUI.js
+   * Responsibilities:
+      * Displays collected items from playerInventory in GameContext.
+      * Could be a pop-up modal or a dedicated section of the UI.
+      * Shows item icons, names, and descriptions on hover/click.
+   * Props: None (consumes from GameContext).
+3. Item.js (Display component for inventory)
+   * Responsibilities:
+      * Renders a single item's icon and name in the inventory.
+      * Handles hover/click to show description.
+   * Props: itemData: { name, icon, description }.
+VII. Data Management
+* gameData.js (or similar JSON/JS files):
+   * Store configurations for booths, characters, mini-game parameters, item details, Junimo messages, fortunes. This keeps the component logic cleaner.
+   * Example boothsData.js:
+export const booths = {
+ booth1: { name: "Slingshot Shenanigans", characterId: 'char1', miniGameType: 'slingshot', rewardItemId: 'jokeArrow', position: {x:100, y:200}, dialogueTriggers: {...} },
+ // ...
+};
+
+   * Example itemsData.js:
+export const items = {
+ jokeArrow: { name: "Cupid's Goofy Arrow", icon: '...', description: "It doesn't fly straight, but always hits the funny bone!"},
+ // ...
+};
+
+VIII. Sound Management
+   * Create a useSound hook or utility functions for playing sound effects.
+   * playSound('click'), playSound('gameWin').
+   * Checks gameSettings.sfxOn before playing.
+   * Background music can be an <audio> element in App.js, controlled by gameSettings.musicOn.
+IX. Development Workflow Outline for AI Agent:
+   1. Setup: Initialize React project, install any necessary small libraries (e.g., for unique IDs if needed).
+   2. Core Structure: Implement App.js, basic Contexts (GameContext, DialogueContext).
+   3. Fairground & Avatar: Create Fairground.js with a static background. Implement Avatar.js and basic movement (e.g., keyboard-controlled position updates in GameContext).
+   4. Dialogue System: Implement DialogueBox.js and integrate with DialogueContext.
+   5. First Booth & Character: Implement Booth.js and Character.js. Make one booth interactable to trigger dialogue.
+   6. First Mini-Game:
+   * Implement MiniGameModal.js.
+   * Develop one mini-game fully (e.g., MemoryGame.js), including game logic, UI, and awarding an item to playerInventory.
+   7. Inventory: Implement InventoryUI.js to display collected items.
+   8. Expand: Add more booths, characters, and the other mini-games (SlingshotGame.js, FishingGame.js).
+   9. Special Interactions: Implement FortuneTellerBooth.js logic and Junimo.js components.
+   10. Personalization: Populate gameData.js with all the user's PNG paths, inside jokes, item details, and character dialogues.
+   11. Polish: Add sound effects, music, CSS animations, and refine styling to match Stardew Valley aesthetic.
+   12. Testing & Iteration: Thoroughly test all interactions and game flows.
+This plan provides a structured approach. The AI agent should focus on building components modularly and testing interactions incrementally.
