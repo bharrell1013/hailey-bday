@@ -22,7 +22,7 @@ export const booths = {
     id: 'booth3',
     name: "Memory Lane", 
     position: { x: 1500, y: 800 },
-    characterId: 'bakugo', // Using same character temporarily
+    characterId: 'megumi',
     miniGameType: 'memory', 
     rewardItemId: 'photoAlbum'
   },
@@ -93,6 +93,26 @@ export const characters: Record<string, Character> = {
         "Someone is thinking about you... probably wondering how you're so WEAK!",
         "Your lucky color today is... ORANGE! Like EXPLOSIONS!"
       ]
+    }
+  },
+  megumi: {
+    id: 'megumi',
+    name: 'Megumi Fushiguro',
+    spriteFile: 'char2.png',
+    portraitFile: 'char2.png',
+    dialogues: {
+      greeting: [
+        "Need something?"
+      ],
+      gameWin: [
+        "Hmph. Take it.",
+        "You did alright."
+      ],
+      gameLoss: [
+        "As expected.",
+        "Try harder next time."
+      ],
+      fortunes: [] // Placeholder for fortunes if needed
     }
   },
   // You can add more characters following the same structure

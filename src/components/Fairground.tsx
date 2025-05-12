@@ -38,6 +38,14 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const AVATAR_WIDTH = SPRITE_FRAME_WIDTH * SCALE; // Used for collision bounds
   const AVATAR_HEIGHT = SPRITE_FRAME_HEIGHT * SCALE; // Used for collision bounds
 
+  // Define dimensions for other collidable objects
+  const BOOTH_WIDTH = 60;
+  const BOOTH_HEIGHT = 60;
+  const NPC_WIDTH = 35;
+  const NPC_HEIGHT = 64;
+  const JUNIMO_WIDTH = 30;
+  const JUNIMO_HEIGHT = 30;
+
   // Calculate the actual world area being displayed due to zoom
   const displayAreaWidth = viewportSize.width / ZOOM_FACTOR;
   const displayAreaHeight = viewportSize.height / ZOOM_FACTOR;
@@ -58,6 +66,16 @@ const Fairground: React.FC<FairgroundProps> = () => {
     }
   }, [playerPosition, setCameraPosition, worldSize, displayAreaWidth, displayAreaHeight, cameraPosition.x, cameraPosition.y]); // Added camera pos to deps for the check
 
+  // --- Collision Detection Helper ---
+  const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
+    return (
+      rect1.x < rect2.x + rect2.width &&
+      rect1.x + rect1.width > rect2.x &&
+      rect1.y < rect2.y + rect2.height &&
+      rect1.y + rect1.height > rect2.y
+    );
+  };
+
   // --- Movement Loop ---
   const movePlayer = useCallback(() => {
     setPlayerPosition((prevPos: Position) => {
@@ -76,13 +94,70 @@ const Fairground: React.FC<FairgroundProps> = () => {
         dy *= factor;
       }
 
-      const newX = prevPos.x + dx;
-      const newY = prevPos.y + dy;
+      const currentX = prevPos.x;
+      const currentY = prevPos.y;
+      let potentialX = currentX + dx;
+      let potentialY = currentY + dy;
 
-      const clampedX = Math.max(0, Math.min(worldSize.width - AVATAR_WIDTH, newX));
-      const clampedY = Math.max(0, Math.min(worldSize.height - AVATAR_HEIGHT, newY));
+      // Get all collidable objects
+      const collidableObjects = [
+        // Booths
+        ...Object.values(booths).map(booth => ({
+          x: booth.position.x,
+          y: booth.position.y,
+          width: BOOTH_WIDTH,
+          height: BOOTH_HEIGHT,
+        })),
+        // NPCs (position is relative to booth, adjust based on NPC.tsx logic)
+        ...Object.values(booths).map(booth => ({
+          x: booth.position.x + 7, // Offset by (NPC container width (48) - NPC visual width (35)) / 2
+          y: booth.position.y - 80, // NPC y is 80px above booth y in NPC.tsx
+          width: NPC_WIDTH,
+          height: NPC_HEIGHT,
+        })),
+        // Junimos (only active ones)
+        ...junimos
+          .filter(junimo => !junimosFound.includes(junimo.id))
+          .map(junimo => ({
+            x: junimo.position.x,
+            y: junimo.position.y,
+            width: JUNIMO_WIDTH,
+            height: JUNIMO_HEIGHT,
+          })),
+      ];
 
-      return (clampedX !== prevPos.x || clampedY !== prevPos.y)
+      // Check horizontal collision
+      const playerRectX: { x: number, y: number, width: number, height: number } = { x: potentialX, y: currentY, width: AVATAR_WIDTH, height: AVATAR_HEIGHT };
+      let collisionX = false;
+      for (const obj of collidableObjects) {
+        if (checkCollision(playerRectX, obj)) {
+          collisionX = true;
+          break;
+        }
+      }
+      if (collisionX) {
+        potentialX = currentX; // Don't move horizontally
+      }
+
+      // Check vertical collision
+      const playerRectY: { x: number, y: number, width: number, height: number } = { x: potentialX, y: potentialY, width: AVATAR_WIDTH, height: AVATAR_HEIGHT }; // Use potentially updated potentialX
+      let collisionY = false;
+      for (const obj of collidableObjects) {
+        if (checkCollision(playerRectY, obj)) {
+          collisionY = true;
+          break;
+        }
+      }
+       if (collisionY) {
+         potentialY = currentY; // Don't move vertically
+       }
+
+      // Clamp final position to world boundaries AFTER collision checks
+      const clampedX = Math.max(0, Math.min(worldSize.width - AVATAR_WIDTH, potentialX));
+      const clampedY = Math.max(0, Math.min(worldSize.height - AVATAR_HEIGHT, potentialY));
+
+      // Only update state if position actually changed
+      return (clampedX !== currentX || clampedY !== currentY)
         ? { x: clampedX, y: clampedY }
         : prevPos;
     });

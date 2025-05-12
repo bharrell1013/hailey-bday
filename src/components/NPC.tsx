@@ -176,7 +176,7 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract }) => {
       <div style={{
         position: 'absolute',
         top: '-25px',
-        width: '100px',
+        width: '120px',
         textAlign: 'center',
         color: 'white',
         backgroundColor: 'rgba(0, 0, 0, 0.7)',
