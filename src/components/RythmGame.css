@@ -1,0 +1,201 @@
+/* RythmGame.css */
+
+.rythm-game-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.rythm-game-container {
+    background-color: #fff;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    position: relative;
+    width: 90%;
+    max-width: 600px; /* Adjust as needed */
+    min-height: 500px; /* Ensure enough height for notes */
+    display: flex;
+    flex-direction: column;
+    align-items: center; /* Center title/controls */
+}
+
+.rythm-game-close-button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: none;
+    border: none;
+    font-size: 2rem;
+    cursor: pointer;
+    color: #aaa;
+    line-height: 1;
+}
+
+.rythm-game-close-button:hover {
+    color: #333;
+}
+
+.rythm-game-container h2 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: #333;
+    text-align: center;
+}
+
+.game-stats {
+    display: flex;
+    justify-content: space-around;
+    width: 100%;
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.game-area {
+    width: 100%;
+    height: 400px; /* Adjust height as needed */
+    background-color: #f0f0f0;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    position: relative; /* Crucial for note positioning */
+    overflow: hidden; /* Hide notes outside the area */
+    display: flex;
+    justify-content: space-around; /* Distribute lanes */
+}
+
+.note-lane {
+    flex: 1;
+    border-left: 1px dashed #ddd;
+    border-right: 1px dashed #ddd;
+    position: relative; /* For note positioning within lane */
+    height: 100%;
+}
+
+.note-lane:first-child {
+    border-left: none;
+}
+
+.note-lane:last-child {
+    border-right: none;
+}
+
+.hit-zone {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 50px; /* Height of the target area */
+    background-color: rgba(0, 0, 0, 0.1);
+    border-top: 2px solid #888;
+    display: flex;
+    flex-direction: column; /* Stack key indicator and text */
+    justify-content: center;
+    align-items: center;
+}
+
+.key-indicator {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #555;
+    padding: 5px;
+    background-color: rgba(255, 255, 255, 0.7);
+    border-radius: 4px;
+    min-width: 30px; /* Ensure minimum width */
+    text-align: center;
+    transition: background-color 0.1s ease; /* Feedback transition */
+}
+
+/* Hit Feedback Styles */
+.hit-feedback-perfect {
+    background-color: #4CAF50; /* Green for perfect */
+    color: white;
+}
+.hit-feedback-good {
+    background-color: #2196F3; /* Blue for good */
+     color: white;
+}
+.hit-feedback-miss {
+    background-color: #f44336; /* Red for miss */
+     color: white;
+}
+
+.hit-result-text {
+    position: absolute;
+    top: -30px; /* Position above the key indicator */
+    font-weight: bold;
+    font-size: 1.1rem;
+    color: #333;
+    animation: fadeUp 0.5s ease-out forwards;
+}
+
+@keyframes fadeUp {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-20px); }
+}
+
+.note {
+    position: absolute;
+    left: 10%; /* Center note within lane */
+    width: 80%;
+    height: 20px; /* Height of a standard note */
+    background-color: #3498db; /* Example note color */
+    border-radius: 3px;
+    /* bottom: 0; Set via style prop */
+    transform: translateY(100%); /* Start notes from the bottom and move up? Let's try bottom prop */
+     will-change: bottom; /* Performance hint */
+}
+
+/* Styling for hit notes (optional) */
+.note.perfect {
+    background-color: #4CAF50;
+    opacity: 0.5;
+}
+.note.good {
+    background-color: #2196F3;
+     opacity: 0.5;
+}
+.note.miss {
+   /* Keep original color or maybe gray out? */
+   background-color: #9e9e9e;
+   opacity: 0.3;
+}
+
+.game-controls {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+}
+
+.game-controls button,
+.rythm-game-container button { /* General button styling */
+    padding: 10px 20px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background-color: #5c67f2;
+    color: white;
+    transition: background-color 0.2s ease;
+}
+
+.rythm-game-container button:hover {
+    background-color: #4a54cc;
+}
+
+.rythm-game-container button:disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+}
+
+/* Placeholder for song selection */
+div > h3 + p {
+    margin-bottom: 15px;
+} 

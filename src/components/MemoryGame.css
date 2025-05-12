@@ -1,0 +1,222 @@
+/* MemoryGame.css */
+
+.memory-game-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.7); /* Dark overlay */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000; /* Ensure it's on top */
+}
+
+.memory-game-container {
+  background-color: #f0e5c2; /* Similar to DialogueBox */
+  border: 5px solid #8B4513; /* Dark brown border */
+  border-radius: 15px;
+  padding: 25px;
+  max-width: 600px;
+  width: 90%;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+  position: relative; /* For positioning the close button */
+  color: #4a2e1a; /* Dark brown text */
+  font-family: 'Arial', sans-serif; /* Example font */
+  text-align: center;
+}
+
+.memory-game-container h2 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  color: #654321; /* Slightly lighter brown */
+}
+
+.memory-game-close-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #c06c36; /* Button color */
+  color: white;
+  border: 2px solid #8B4513;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  font-weight: bold;
+  line-height: 26px; /* Adjust for vertical centering */
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.memory-game-close-button:hover {
+  background: #a05c26;
+}
+
+.memory-game-stats {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 20px;
+  font-size: 1.1em;
+  font-weight: bold;
+}
+
+.memory-game-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr); /* 4 columns */
+  gap: 15px;
+  perspective: 1000px; /* For 3D flip effect */
+}
+
+.memory-card {
+  background-color: transparent;
+  aspect-ratio: 1 / 1; /* Square cards */
+  border-radius: 8px;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.6s;
+  position: relative;
+}
+
+.memory-card.flipped,
+.memory-card.matched {
+  transform: rotateY(180deg);
+  cursor: default; /* No pointer if matched or flipped */
+}
+
+.memory-card.matched {
+  /* Optional: Slightly different style for matched cards, e.g., lower opacity */
+  /* opacity: 0.7; */
+}
+
+.memory-card-inner {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+}
+
+.memory-card-front,
+.memory-card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.memory-card-front {
+  background-color: #a05c26; /* Card back color */
+  border: 3px solid #654321;
+  /* Optional: Add a pattern or symbol to the card back */
+  /* content: '?'; */
+  /* font-size: 3em; */
+  /* color: #f0e5c2; */
+}
+
+.memory-card-back {
+  background-color: #ddd; /* Placeholder, will be set by inline style */
+  color: white;
+  transform: rotateY(180deg);
+  border: 3px solid #654321;
+  font-size: 2em; /* For showing color name if needed */
+}
+
+/* Disable hover effect on cards when game is won */
+.memory-card.no-hover {
+    cursor: default;
+}
+
+/* Styles for the Win Pop-up */
+.win-popup-overlay {
+  position: absolute; /* Position relative to the game container */
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5); /* Semi-transparent overlay */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10; /* Above game grid, below close button */
+  border-radius: 15px; /* Match container border */
+  animation: fadeIn 0.3s ease-out;
+}
+
+.win-popup-content {
+  background-color: #fffaf0; /* Light creamy background */
+  padding: 30px;
+  border-radius: 10px;
+  border: 3px solid #c06c36; /* Accent border */
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  animation: scaleUp 0.4s ease-out;
+  color: #4a2e1a;
+}
+
+.win-popup-content h3 {
+  margin-top: 0;
+  color: #8B4513; /* Dark brown */
+  font-size: 1.8em;
+}
+
+.win-popup-content p {
+  margin: 10px 0;
+  font-size: 1.1em;
+}
+
+.new-high-score {
+  color: #e87b10; /* Orange color for emphasis */
+  font-weight: bold;
+  font-size: 1.2em !important;
+  animation: pulse 1.5s infinite;
+}
+
+.win-popup-buttons {
+  margin-top: 25px;
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+}
+
+.win-popup-buttons button {
+  padding: 10px 20px;
+  border: 2px solid #8B4513;
+  background-color: #c06c36;
+  color: white;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 1em;
+  font-weight: bold;
+  transition: background-color 0.2s ease;
+}
+
+.win-popup-buttons button:hover {
+  background-color: #a05c26;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scaleUp {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+} 

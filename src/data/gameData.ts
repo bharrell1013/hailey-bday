@@ -49,6 +49,14 @@ export const booths = {
     characterId: 'bakugo', // Using same character temporarily
     miniGameType: 'stargazing',
     rewardItemId: 'stardropFragment'
+  },
+  booth4: {
+    id: 'booth4',
+    name: "Rhythm Challenge",
+    position: { x: 600, y: 1000 },
+    characterId: 'megumi',
+    miniGameType: 'rythm',
+    rewardItemId: 'musicNoteToken'
   }
 };
 
@@ -150,6 +158,12 @@ export const items = {
     name: "Memory Keeper", 
     icon: 'album_icon.png', 
     description: "Holds photos of special moments you've shared together."
+  },
+  musicNoteToken: {
+    itemId: 'musicNoteToken',
+    name: "Perfect Pitch Token",
+    icon: 'music_icon.png',
+    description: "A token earned by keeping perfect rhythm!"
   }
 };
 

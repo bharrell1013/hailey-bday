@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import Avatar from './Avatar';
 import NPC from './NPC';
 import DialogueBox from './DialogueBox';
+import MemoryGame from './MemoryGame';
+import RythmGame from './RythmGame';
 import { useGame, Direction, Position } from '../contexts/GameContext';
-import { booths, junimos } from '../data/gameData';
+import { booths, junimos, characters } from '../data/gameData';
 
 type FairgroundProps = {
   // Props if needed
@@ -27,6 +29,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
     playerPosition // Needed for minimap/debug
   } = useGame();
   
+  const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
+  const [isRythmGameOpen, setIsRythmGameOpen] = useState(false);
+  const [currentGameBoothId, setCurrentGameBoothId] = useState<string | null>(null);
+
   const keysPressed = useRef<Set<string>>(new Set());
   const animationFrameId = useRef<number | null>(null);
   
@@ -169,6 +175,12 @@ const Fairground: React.FC<FairgroundProps> = () => {
     const movementKeys = new Set(['w', 'arrowup', 's', 'arrowdown', 'a', 'arrowleft', 'd', 'arrowright']);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // --- Add check: Ignore movement if a game modal is open ---
+      if (isMemoryGameOpen || isRythmGameOpen) {
+        return;
+      }
+      // --- End check ---
+
       const key = e.key.toLowerCase();
       if (!movementKeys.has(key) || keysPressed.current.has(key)) return;
 
@@ -193,6 +205,12 @@ const Fairground: React.FC<FairgroundProps> = () => {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      // --- Add check: Ignore movement if a game modal is open ---
+      if (isMemoryGameOpen || isRythmGameOpen) {
+        return;
+      }
+      // --- End check ---
+      
       const key = e.key.toLowerCase();
       if (!movementKeys.has(key)) return;
       
@@ -239,7 +257,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       // Avoid setting state in cleanup if component might unmount rapidly
       // setIsMoving(false); 
     };
-  }, [setDirection, setIsMoving, movePlayer]); // Dependencies are stable setters/callbacks
+  }, [setDirection, setIsMoving, movePlayer, isMemoryGameOpen, isRythmGameOpen]); // Add game open states to dependencies
 
   // Style for the fairground area (viewport)
   const fairgroundStyle: React.CSSProperties = {
@@ -299,6 +317,11 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const boothElements = Object.values(booths).map((booth) => (
     <div 
       key={booth.id}
+      onClick={() => {
+        // Use the generic handler for ALL booth types on click
+        console.log(`Clicked on booth: ${booth.name}, attempting to open game...`);
+        handleOpenMiniGame(booth.id); 
+      }}
       style={{
         position: 'absolute',
         top: `${booth.position.y}px`,
@@ -332,8 +355,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         y: booth.position.y - 80, // Position NPC above the booth
       }}
       onInteract={() => {
-        console.log(`Interacted with NPC at ${booth.name}`);
-        // Here you could trigger mini-games or other booth-specific actions
+        console.log(`NPC ${characters[booth.characterId]?.name} says: "..."`);
       }}
     />
   ));
@@ -418,6 +440,36 @@ const Fairground: React.FC<FairgroundProps> = () => {
     />
   ));
 
+  // --- Interaction Logic (Placeholder - Adapt based on actual implementation) ---
+  // Assume there's a function like handleInteraction or useEffect that checks for interaction
+  // This function would determine the booth type and set the appropriate state
+
+  const handleOpenMiniGame = (boothId: string) => {
+      const booth = booths[boothId as keyof typeof booths];
+      if (!booth) return;
+
+      setCurrentGameBoothId(boothId);
+
+      if (booth.miniGameType === 'memory') {
+          setIsMemoryGameOpen(true);
+      } else if (booth.miniGameType === 'rythm') {
+          setIsRythmGameOpen(true);
+      } 
+      // Add other game types (slingshot, fishing, etc.) here
+      // else if (booth.miniGameType === 'slingshot') { ... }
+  };
+
+  const handleCloseMiniGame = () => {
+      setIsMemoryGameOpen(false);
+      setIsRythmGameOpen(false);
+      // Close other game states here too
+      setCurrentGameBoothId(null);
+      // Potentially trigger NPC dialogue after game completion
+  };
+
+  // You likely have an interaction handler (e.g., attached to NPCs or triggered by key press)
+  // that calls handleOpenMiniGame(booth.id) when interaction occurs.
+
   return (
     <div className="fairground" style={fairgroundStyle}>
       <div className="world" style={worldStyle}>
@@ -478,6 +530,22 @@ const Fairground: React.FC<FairgroundProps> = () => {
       
       {/* Dialogue Box */}
       <DialogueBox />
+
+      {/* Memory Game Modal */} 
+      {isMemoryGameOpen && currentGameBoothId && (
+        <MemoryGame 
+          boothId={currentGameBoothId} 
+          onClose={handleCloseMiniGame} 
+        />
+      )}
+      
+      {/* Rythm Game Modal */}
+      {isRythmGameOpen && currentGameBoothId && (
+        <RythmGame 
+          boothId={currentGameBoothId} 
+          onClose={handleCloseMiniGame} 
+        />
+      )}
       
       {/* Debug info */}
       <div style={{ position: 'absolute', top: '10px', left: '10px', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '5px', zIndex: 100 }}>
