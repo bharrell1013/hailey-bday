@@ -105,7 +105,6 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // State for dynamically placed Junimos
   interface PlacedJunimo extends JunimoDefinition {
     position: Position;
-    color: string; // For rendering if not using sprites for Junimos yet
     width: number;
     height: number;
   }
@@ -191,8 +190,6 @@ const Fairground: React.FC<FairgroundProps> = () => {
           tempPlacedJunimos.push({
             ...junimoDef,
             position: { x: potentialX, y: potentialY },
-            // Assign a random color for now, can be replaced by sprite logic later
-            color: `hsl(${Math.random() * 360}, 100%, 75%)`,
             width: JUNIMO_WIDTH,
             height: JUNIMO_HEIGHT,
           });
@@ -448,17 +445,17 @@ const Fairground: React.FC<FairgroundProps> = () => {
   };
 
   // Create some decoration for the fairground
-  const decorations = [
-    { top: 50, left: 50, size: 30, color: '#F1C40F' },  // Yellow decoration
-    { top: 150, left: 700, size: 25, color: '#E74C3C' }, // Red decoration
-    { top: 400, left: 200, size: 40, color: '#3498DB' }, // Blue decoration
-    { top: 500, left: 600, size: 35, color: '#2ECC71' }, // Green decoration
-    // Add more decorations throughout the larger world
-    { top: 800, left: 800, size: 45, color: '#9B59B6' }, // Purple decoration
-    { top: 1200, left: 300, size: 35, color: '#F39C12' }, // Orange decoration
-    { top: 1500, left: 1500, size: 50, color: '#16A085' }, // Teal decoration
-    { top: 700, left: 1600, size: 40, color: '#E74C3C' }, // Red decoration
-  ];
+  // const decorations = [
+  //   { top: 50, left: 50, size: 30, color: '#F1C40F' },  // Yellow decoration
+  //   { top: 150, left: 700, size: 25, color: '#E74C3C' }, // Red decoration
+  //   { top: 400, left: 200, size: 40, color: '#3498DB' }, // Blue decoration
+  //   { top: 500, left: 600, size: 35, color: '#2ECC71' }, // Green decoration
+  //   // Add more decorations throughout the larger world
+  //   { top: 800, left: 800, size: 45, color: '#9B59B6' }, // Purple decoration
+  //   { top: 1200, left: 300, size: 35, color: '#F39C12' }, // Orange decoration
+  //   { top: 1500, left: 1500, size: 50, color: '#16A085' }, // Teal decoration
+  //   { top: 700, left: 1600, size: 40, color: '#E74C3C' }, // Red decoration
+  // ];
 
   // Handle Junimo click
   const handleJunimoClick = (junimoId: string) => {
@@ -645,21 +642,21 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const junimoElements = placedJunimos
     .filter(junimo => !junimosFound.includes(junimo.id))
     .map((junimo) => (
-      <div
+      <img
         key={junimo.id}
+        src={process.env.PUBLIC_URL + junimo.image}
+        alt={`Junimo ${junimo.id}`}
         onClick={() => handleJunimoClick(junimo.id)}
         style={{
           position: 'absolute',
           top: `${junimo.position.y}px`,
           left: `${junimo.position.x}px`,
-          width: `${junimo.width}px`, // Using defined width
-          height: `${junimo.height}px`, // Using defined height
-          backgroundColor: junimo.color, // Using the randomly assigned color for now
-          borderRadius: '50%', // Keep if not using Junimo sprites yet
+          width: `${junimo.width}px`,
+          height: `${junimo.height}px`,
           boxShadow: '0 0 10px rgba(0,0,0,0.3)',
           cursor: 'pointer',
           animation: 'bounce 1s infinite alternate',
-          zIndex: 4, // Junimos should be fairly prominent
+          zIndex: 4,
         }}
       />
     ));
@@ -759,7 +756,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         <div style={grassPatternStyle}></div>
         
         {/* Decorations */}
-        {decorations.map((dec, index) => (
+        {/* {decorations.map((dec, index) => (
           <div
             key={index}
             style={{
@@ -773,7 +770,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
               boxShadow: '0 0 10px rgba(0,0,0,0.3)',
             }}
           />
-        ))}
+        ))} */}
         
         {/* Paths */}
         {pathElements}

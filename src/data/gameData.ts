@@ -178,15 +178,16 @@ export const items = {
 
 export interface JunimoDefinition {
   id: string;
+  image: string; // Added image field
   // Add other properties if Junimos have types, specific rewards, etc.
 }
 
 export const junimoDefinitions: JunimoDefinition[] = [
-  { id: 'junimo1' },
-  { id: 'junimo2' },
-  { id: 'junimo3' },
-  { id: 'junimo4' },
-  { id: 'junimo5' }
+  { id: 'junimo1', image: '/assets/junimos/4777722-middle.png' },
+  { id: 'junimo2', image: '/assets/junimos/Cheerful-Junimo-Harvest-Guardian-PNG.png' },
+  { id: 'junimo3', image: '/assets/junimos/Joyful-Junimo-Festival-Character-PNG.png' },
+  { id: 'junimo4', image: '/assets/junimos/Whimsical-Junimo-Fantasy-Character-PNG.png' },
+  { id: 'junimo5', image: '/assets/junimos/Junimo-Character-Cute-Fantasy-Creature-PNG.png' }
 ];
 
 // Fortune teller fortunes
@@ -275,7 +276,7 @@ const FLOWER_SPRITE_HEIGHT = 280;   // Height of one flower segment on the sprit
 const FLOWER_START_X = 75;          // Original X offset for the first flower's segment
 const FLOWER_START_Y_ROW1 = 60;     // Original Y offset for the first flower's segment
 const FLOWER_HORIZONTAL_GAP = 100;  // Original horizontal gap between start of segments
-const FLOWER_VERTICAL_GAP_BETWEEN_ROWS = 130; // Original vertical gap between rows of segments
+const FLOWER_VERTICAL_GAP_BETWEEN_ROWS = 110; // Original vertical gap between rows of segments
 
 // Recalculate Y positions for rows 2 and 3 based on the above
 const FLOWER_START_Y_ROW2 = FLOWER_START_Y_ROW1 + FLOWER_SPRITE_HEIGHT + FLOWER_VERTICAL_GAP_BETWEEN_ROWS; 
