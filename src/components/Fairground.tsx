@@ -17,6 +17,7 @@ import {
 import type { JunimoDefinition, Tree as TreeType, Flower as FlowerType } from '../data/gameData';
 
 // --- Predefined Path Texture Variations (MOVED OUTSIDE COMPONENT) ---
+// Static arrays, no need for useMemo at the top level
 const dirtPathTextures = [
   // Variation 1: Standard
   `linear-gradient(45deg, #A0522D 25%, transparent 25%),
@@ -114,7 +115,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const animationFrameId = useRef<number | null>(null);
   
   // --- Constants ---
-  const MOVEMENT_SPEED = 5;
+  const MOVEMENT_SPEED = 8; // Increased from 5
   const SPRITE_FRAME_WIDTH = 16; // Match Avatar.tsx
   const SPRITE_FRAME_HEIGHT = 25; // Match Avatar.tsx
   const SCALE = 2; // Match Avatar.tsx
@@ -128,6 +129,40 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const NPC_HEIGHT = 64;
   const JUNIMO_WIDTH = 30;
   const JUNIMO_HEIGHT = 30;
+
+  // Memoize collidableObjects at the component level
+  const collidableObjects = useMemo(() => [
+    // Booths
+    ...Object.values(booths).map(booth => ({
+      x: booth.position.x,
+      y: booth.position.y,
+      width: BOOTH_WIDTH,
+      height: BOOTH_HEIGHT,
+    })),
+    // NPCs (position is relative to booth, adjust based on NPC.tsx logic)
+    ...Object.values(booths).map(booth => ({
+      x: booth.position.x + 7,
+      y: booth.position.y - 80,
+      width: NPC_WIDTH,
+      height: NPC_HEIGHT,
+    })),
+    // Junimos (now from placedJunimos state, only active ones)
+    ...placedJunimos
+      .filter(junimo => !junimosFound.includes(junimo.id))
+      .map(junimo => ({
+        x: junimo.position.x,
+        y: junimo.position.y,
+        width: junimo.width, // Use defined width for collision
+        height: junimo.height, // Use defined height for collision
+      })),
+    // Trees (using updated dimensions from gameData)
+    ...trees.map(tree => ({
+      x: tree.position.x,
+      y: tree.position.y,
+      width: tree.width,
+      height: tree.height,
+    })),
+  ], [placedJunimos, junimosFound]); // booths and trees are static and don't need to be in deps
 
   // Calculate the actual world area being displayed due to zoom
   const displayAreaWidth = viewportSize.width / ZOOM_FACTOR;
@@ -239,39 +274,39 @@ const Fairground: React.FC<FairgroundProps> = () => {
       let potentialX = currentX + dx;
       let potentialY = currentY + dy;
 
-      // Get all collidable objects
-      const collidableObjects = [
-        // Booths
-        ...Object.values(booths).map(booth => ({
-          x: booth.position.x,
-          y: booth.position.y,
-          width: BOOTH_WIDTH,
-          height: BOOTH_HEIGHT,
-        })),
-        // NPCs (position is relative to booth, adjust based on NPC.tsx logic)
-        ...Object.values(booths).map(booth => ({
-          x: booth.position.x + 7, 
-          y: booth.position.y - 80, 
-          width: NPC_WIDTH,
-          height: NPC_HEIGHT,
-        })),
-        // Junimos (now from placedJunimos state, only active ones)
-        ...placedJunimos
-          .filter(junimo => !junimosFound.includes(junimo.id))
-          .map(junimo => ({
-            x: junimo.position.x,
-            y: junimo.position.y,
-            width: junimo.width, // Use defined width for collision
-            height: junimo.height, // Use defined height for collision
-          })),
-        // Trees (using updated dimensions from gameData)
-        ...trees.map(tree => ({
-          x: tree.position.x,
-          y: tree.position.y,
-          width: tree.width,
-          height: tree.height,
-        })),
-      ];
+      // Get all collidable objects - Use the memoized version from component scope
+      // const collidableObjects = useMemo(() => [ <--- REMOVE THIS INNER useMemo
+      //   // Booths
+      //   ...Object.values(booths).map(booth => ({
+      //     x: booth.position.x,
+      //     y: booth.position.y,
+      //     width: BOOTH_WIDTH,
+      //     height: BOOTH_HEIGHT,
+      //   })),
+      //   // NPCs (position is relative to booth, adjust based on NPC.tsx logic)
+      //   ...Object.values(booths).map(booth => ({
+      //     x: booth.position.x + 7, 
+      //     y: booth.position.y - 80, 
+      //     width: NPC_WIDTH,
+      //     height: NPC_HEIGHT,
+      //   })),
+      //   // Junimos (now from placedJunimos state, only active ones)
+      //   ...placedJunimos
+      //     .filter(junimo => !junimosFound.includes(junimo.id))
+      //     .map(junimo => ({
+      //       x: junimo.position.x,
+      //       y: junimo.position.y,
+      //       width: junimo.width, // Use defined width for collision
+      //       height: junimo.height, // Use defined height for collision
+      //     })),
+      //   // Trees (using updated dimensions from gameData)
+      //   ...trees.map(tree => ({
+      //     x: tree.position.x,
+      //     y: tree.position.y,
+      //     width: tree.width,
+      //     height: tree.height,
+      //   })),
+      // ], [placedJunimos, junimosFound]); // Dependencies for memoization <--- REMOVE THIS INNER useMemo
 
       // Check horizontal collision
       const playerRectX: { x: number, y: number, width: number, height: number } = { x: potentialX, y: currentY, width: AVATAR_WIDTH, height: AVATAR_HEIGHT };
@@ -309,7 +344,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         : prevPos;
     });
     animationFrameId.current = requestAnimationFrame(movePlayer);
-  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT]);
+  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, collidableObjects]);
 
   // --- Keyboard Listeners & Loop Control ---
   useEffect(() => {
@@ -458,9 +493,9 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // ];
 
   // Handle Junimo click
-  const handleJunimoClick = (junimoId: string) => {
+  const handleJunimoClick = useCallback((junimoId: string) => {
     addFoundJunimo(junimoId);
-  };
+  }, [addFoundJunimo]);
 
   // Create path elements from game data, memoized to prevent re-calculation on every render
   const pathElements = useMemo(() => {
@@ -510,7 +545,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
   }, [pathSegments]); // Dependencies for useMemo - texture arrays are now stable module-level constants
   
   // Create tree elements from game data
-  const treeElements = trees.map((tree: TreeType) => {
+  const treeElements = useMemo(() => trees.map((tree: TreeType) => {
     return (
       <div
         key={tree.id}
@@ -527,10 +562,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
         }}
       />
     );
-  });
+  }), [trees]);
 
   // Create flower elements
-  const flowerElements = flowers.map((flower: FlowerType) => { 
+  const flowerElements = useMemo(() => flowers.map((flower: FlowerType) => { 
     // Calculate scaling factors based on desired render size vs. original sprite segment size
     const scaleFactorX = flower.width / flower.spriteSheet.width; // e.g., 48 / 200
     const scaleFactorY = flower.height / flower.spriteSheet.height; // e.g., 48 / 250
@@ -564,10 +599,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
         />
       </div>
     );
-  });
+  }), [flowers]);
 
   // Create new decoration elements
-  const newDecorationElements = newDecorations.map((decor) => {
+  const newDecorationElements = useMemo(() => newDecorations.map((decor) => {
     let backgroundColor = '#A9A9A9'; // Default dark grey for rocks
     if (decor.type === 'log') backgroundColor = '#8B4513'; // Brown for log
     else if (decor.type === 'fence_post') backgroundColor = '#A0522D'; // Sienna for fence
@@ -588,16 +623,38 @@ const Fairground: React.FC<FairgroundProps> = () => {
         }}
       />
     );
-  });
+  }), [newDecorations]);
+
+  // --- Mini Game Handling ---
+  const handleOpenMiniGame = useCallback((boothId: string) => {
+    const booth = booths[boothId as keyof typeof booths]; // Added type assertion for safety
+    if (!booth) {
+      console.error(`Booth with id ${boothId} not found.`);
+      return;
+    }
+    if (booth.miniGameType === 'MemoryGame') { 
+      setIsMemoryGameOpen(true);
+    } else if (booth.miniGameType === 'RythmGame') {
+      setIsRythmGameOpen(true);
+    } else {
+      console.log(`No mini-game configured for booth: ${booth.name}`);
+    }
+    setCurrentGameBoothId(boothId);
+  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setCurrentGameBoothId]); // booths is stable
+
+  const handleCloseMiniGame = useCallback(() => {
+    setIsMemoryGameOpen(false);
+    setIsRythmGameOpen(false);
+    setCurrentGameBoothId(null);
+  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setCurrentGameBoothId]);
 
   // Create booth elements from the game data
-  const boothElements = Object.values(booths).map((booth) => (
+  const boothElements = useMemo(() => Object.values(booths).map((booth) => (
     <div
       key={booth.id}
       onClick={() => {
-        // Use the generic handler for ALL booth types on click
         console.log(`Clicked on booth: ${booth.name}, attempting to open game...`);
-        handleOpenMiniGame(booth.id); 
+        handleOpenMiniGame(booth.id);
       }}
       style={{
         position: 'absolute',
@@ -621,10 +678,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
     >
       {booth.name}
     </div>
-  ));
+  )), [booths, handleOpenMiniGame]);
 
   // Create NPC elements from the game data
-  const npcElements = Object.values(booths).map((booth) => (
+  const npcElements = useMemo(() => Object.values(booths).map((booth) => (
     <NPC 
       key={`npc-${booth.id}`}
       characterId={booth.characterId}
@@ -636,10 +693,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
         console.log(`NPC ${characters[booth.characterId]?.name} says: "..."`);
       }}
     />
-  ));
+  )), [booths]); // characters is stable from gameData
 
   // Create Junimo elements from placedJunimos state
-  const junimoElements = placedJunimos
+  const junimoElements = useMemo(() => placedJunimos
     .filter(junimo => !junimosFound.includes(junimo.id))
     .map((junimo) => (
       <img
@@ -659,7 +716,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
           zIndex: 4,
         }}
       />
-    ));
+    )), [placedJunimos, junimosFound, handleJunimoClick]);
 
   // Minimap configuration
   const minimapSize = 150;
@@ -704,7 +761,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
   };
 
   // Booth indicators on minimap
-  const boothIndicators = Object.values(booths).map((booth) => (
+  const boothIndicators = useMemo(() => Object.values(booths).map((booth) => (
     <div
       key={`minimap-${booth.id}`}
       style={{
@@ -717,37 +774,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         transform: 'translate(-50%, -50%)',
       }}
     />
-  ));
-
-  // --- Interaction Logic (Placeholder - Adapt based on actual implementation) ---
-  // Assume there's a function like handleInteraction or useEffect that checks for interaction
-  // This function would determine the booth type and set the appropriate state
-
-  const handleOpenMiniGame = (boothId: string) => {
-      const booth = booths[boothId as keyof typeof booths];
-      if (!booth) return;
-
-      setCurrentGameBoothId(boothId);
-
-      if (booth.miniGameType === 'memory') {
-          setIsMemoryGameOpen(true);
-      } else if (booth.miniGameType === 'rythm') {
-          setIsRythmGameOpen(true);
-      } 
-      // Add other game types (slingshot, fishing, etc.) here
-      // else if (booth.miniGameType === 'slingshot') { ... }
-  };
-
-  const handleCloseMiniGame = () => {
-      setIsMemoryGameOpen(false);
-      setIsRythmGameOpen(false);
-      // Close other game states here too
-      setCurrentGameBoothId(null);
-      // Potentially trigger NPC dialogue after game completion
-  };
-
-  // You likely have an interaction handler (e.g., attached to NPCs or triggered by key press)
-  // that calls handleOpenMiniGame(booth.id) when interaction occurs.
+  )), [booths]);
 
   return (
     <div className="fairground" style={fairgroundStyle}>

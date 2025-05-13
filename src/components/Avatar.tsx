@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { useGame } from '../contexts/GameContext';
 import characterSpriteSheet from '../assets/sprites/character-sprite.png'; // Import the sprite sheet
 
@@ -89,7 +89,7 @@ const Avatar: React.FC<AvatarProps> = () => {
   }, [direction, isMoving, animationFrame]);
 
   // Style for the avatar container using the sprite
-  const avatarStyle: React.CSSProperties = {
+  const avatarStyle: React.CSSProperties = useMemo(() => ({
     position: 'absolute',
     left: `${playerPosition.x}px`,
     top: `${playerPosition.y}px`,
@@ -102,7 +102,7 @@ const Avatar: React.FC<AvatarProps> = () => {
     transformOrigin: 'top left',
     zIndex: 10,
     imageRendering: 'pixelated', // Added for sharper pixels
-  };
+  }), [playerPosition, getBackgroundPosition]);
 
   // Render the single div representing the sprite
   return (
