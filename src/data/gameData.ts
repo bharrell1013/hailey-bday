@@ -271,7 +271,7 @@ export interface Flower {
 
 const FLOWER_SPRITESHEET_SRC = '/assets/flowers.png';
 const FLOWER_SPRITE_WIDTH = 200;    // Width of one flower segment on the spritesheet
-const FLOWER_SPRITE_HEIGHT = 250;   // Height of one flower segment on the spritesheet
+const FLOWER_SPRITE_HEIGHT = 280;   // Height of one flower segment on the spritesheet
 const FLOWER_START_X = 75;          // Original X offset for the first flower's segment
 const FLOWER_START_Y_ROW1 = 60;     // Original Y offset for the first flower's segment
 const FLOWER_HORIZONTAL_GAP = 100;  // Original horizontal gap between start of segments

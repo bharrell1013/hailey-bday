@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import Avatar from './Avatar';
 import NPC from './NPC';
 import DialogueBox from './DialogueBox';
@@ -15,6 +15,66 @@ import {
   decorationsData as newDecorations 
 } from '../data/gameData';
 import type { JunimoDefinition, Tree as TreeType, Flower as FlowerType } from '../data/gameData';
+
+// --- Predefined Path Texture Variations (MOVED OUTSIDE COMPONENT) ---
+const dirtPathTextures = [
+  // Variation 1: Standard
+  `linear-gradient(45deg, #A0522D 25%, transparent 25%),
+   linear-gradient(-45deg, #A0522D 25%, transparent 25%),
+   linear-gradient(45deg, transparent 75%, #8B4513 75%),
+   linear-gradient(-45deg, transparent 75%, #8B4513 75%)`,
+  // Variation 2: Slightly lighter specks
+  `linear-gradient(45deg, #B0623D 20%, transparent 20%),
+   linear-gradient(-45deg, #B0623D 20%, transparent 20%),
+   linear-gradient(45deg, transparent 80%, #9B5523 80%),
+   linear-gradient(-45deg, transparent 80%, #9B5523 80%),
+   linear-gradient(#A0522D 50%, #8B4513 50%)`, // Base
+  // Variation 3: More dense, darker
+  `linear-gradient(30deg, #8B4513 30%, transparent 30%),
+   linear-gradient(-30deg, #8B4513 30%, transparent 30%),
+   linear-gradient(60deg, transparent 60%, #7A3D0F 60%),
+   linear-gradient(-60deg, transparent 60%, #7A3D0F 60%)`
+];
+
+const gravelPathTextures = [
+  // Variation 1: Standard
+  `linear-gradient(45deg, #BDBDBD 25%, transparent 25%),
+   linear-gradient(-45deg, #BDBDBD 25%, transparent 25%),
+   linear-gradient(45deg, transparent 75%, #A9A9A9 75%),
+   linear-gradient(-45deg, transparent 75%, #A9A9A9 75%)`,
+  // Variation 2: Finer grain
+  `linear-gradient(0deg, #CFCFCF 15%, transparent 15%),
+   linear-gradient(90deg, #B0B0B0 15%, transparent 15%),
+   linear-gradient(45deg, #A9A9A9 30%, #BDBDBD 30%)`,
+  // Variation 3: Contrasting specks
+  `linear-gradient(45deg, #D3D3D3 20%, transparent 20%),
+   linear-gradient(-45deg, #D3D3D3 20%, transparent 20%),
+   linear-gradient(45deg, transparent 60%, #9A9A9A 60%),
+   linear-gradient(-45deg, transparent 60%, #9A9A9A 60%)`
+];
+
+const stonePathTextures = [
+  // Variation 1: Standard
+  `linear-gradient(45deg, #808080 25%, transparent 25%),
+   linear-gradient(-45deg, #808080 25%, transparent 25%),
+   linear-gradient(45deg, transparent 75%, #696969 75%),
+   linear-gradient(-45deg, transparent 75%, #696969 75%)`,
+  // Variation 2: Cobblestone-like
+  `radial-gradient(circle at 25% 25%, #8A8A8A 10%, transparent 12%),
+   radial-gradient(circle at 75% 75%, #707070 10%, transparent 12%),
+   linear-gradient(#808080, #696969)`,
+  // Variation 3: Cracked stone
+  `linear-gradient(10deg, #696969 48%, #808080 48%, #808080 52%, #696969 52%),
+   linear-gradient(100deg, #696969 48%, #808080 48%, #808080 52%, #696969 52%)`
+];
+const pathTextureBackgroundSizes = [
+  '6px 6px',
+  '8px 8px, 8px 8px, 100% 100%', // For variation 2 gravel
+  '6px 6px',
+  '6px 6px',
+  '4px 4px, 4px 4px, 100% 100%', // for variation 2 stone
+  '8px 8px' // for variation 3 stone
+];
 
 type FairgroundProps = {
   // Props if needed
@@ -348,7 +408,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     position: 'relative',
     width: `${viewportSize.width}px`,
     height: `${viewportSize.height}px`,
-    backgroundColor: '#88b040', // Stardew Valley-ish green
+    backgroundColor: '#5D8A27', // Darker base green for pixel style
     margin: '0 auto',
     border: '2px solid #654321',
     overflow: 'hidden',
@@ -371,10 +431,18 @@ const Fairground: React.FC<FairgroundProps> = () => {
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundImage: 
-      'linear-gradient(#7aa035 1px, transparent 1px), linear-gradient(90deg, #7aa035 1px, transparent 1px)',
-    backgroundSize: '20px 20px',
-    opacity: 0.5,
+    // Reverted to a denser, more subtle pixelated grass texture
+    backgroundImage: `
+      linear-gradient(45deg, #6EAB3C 25%, transparent 25%),
+      linear-gradient(-45deg, #6EAB3C 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #5D8A27 75%),
+      linear-gradient(-45deg, transparent 75%, #5D8A27 75%),
+      linear-gradient(#73B040 1px, transparent 1px), 
+      linear-gradient(90deg, #73B040 1px, transparent 1px)
+    `,
+    backgroundSize: '6px 6px, 6px 6px, 6px 6px, 6px 6px, 3px 3px, 3px 3px',
+    backgroundPosition: '0 0, 3px 3px, 3px 3px, 0 0, 0 0, 0 0',
+    opacity: 0.9,
     width: '100%',
     height: '100%',
   };
@@ -397,29 +465,52 @@ const Fairground: React.FC<FairgroundProps> = () => {
     addFoundJunimo(junimoId);
   };
 
-  // Create path elements from game data
-  const pathElements = pathSegments.map((segment) => {
-    if (!segment.rect) return null; // Only render if rect is defined for now
+  // Create path elements from game data, memoized to prevent re-calculation on every render
+  const pathElements = useMemo(() => {
+    return pathSegments.map((segment) => {
+      if (!segment.rect) return null;
 
-    let backgroundColor = '#A0522D'; // Default dirt
-    if (segment.type === 'gravel') backgroundColor = '#BDBDBD'; // Light grey for gravel
-    else if (segment.type === 'stone') backgroundColor = '#808080'; // Grey for stone
+      let selectedTexture: string;
+      let selectedBackgroundSize = '6px 6px'; // Default
+      // For consistent random choice per segment, seed or use segment id if possible
+      // Using segment.id (if unique and numeric) or index for pseudo-randomness that's stable
+      // For simplicity now, just random but memoized will fix flickering.
+      const textureVariations = segment.type === 'gravel' ? gravelPathTextures :
+                              segment.type === 'stone'  ? stonePathTextures :
+                              dirtPathTextures;
+      const randomIndex = Math.floor(Math.random() * textureVariations.length);
+      selectedTexture = textureVariations[randomIndex];
 
-    return (
-      <div
-        key={segment.id}
-        style={{
-          position: 'absolute',
-          top: `${segment.rect.y}px`,
-          left: `${segment.rect.x}px`,
-          width: `${segment.rect.width}px`,
-          height: `${segment.rect.height}px`,
-          backgroundColor: backgroundColor,
-          zIndex: 1, // Ensure paths are below other elements like player, booths
-        }}
-      />
-    );
-  });
+      // Adjust background size for specific complex textures if needed by checking index/texture content
+      if (segment.type === 'gravel' && randomIndex === 1) { // Example: Gravel var 2
+        selectedBackgroundSize = pathTextureBackgroundSizes[1];
+      } else if (segment.type === 'stone' && randomIndex === 1) { // Example: Stone var 2 (cobblestone)
+        selectedBackgroundSize = pathTextureBackgroundSizes[4];
+      } else if (segment.type === 'stone' && randomIndex === 2) { // Example: Stone var 3 (cracked)
+        selectedBackgroundSize = pathTextureBackgroundSizes[5];
+      } else {
+        selectedBackgroundSize = pathTextureBackgroundSizes[0]; // Default 6px 6px
+      }
+
+      return (
+        <div
+          key={segment.id}
+          style={{
+            position: 'absolute',
+            top: `${segment.rect.y}px`,
+            left: `${segment.rect.x}px`,
+            width: `${segment.rect.width}px`,
+            height: `${segment.rect.height}px`,
+            backgroundImage: selectedTexture,
+            backgroundSize: selectedBackgroundSize,
+            backgroundRepeat: 'repeat',
+            zIndex: 1,
+          }}
+        />
+      );
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathSegments]); // Dependencies for useMemo - texture arrays are now stable module-level constants
   
   // Create tree elements from game data
   const treeElements = trees.map((tree: TreeType) => {
