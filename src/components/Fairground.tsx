@@ -5,7 +5,16 @@ import DialogueBox from './DialogueBox';
 import MemoryGame from './MemoryGame';
 import RythmGame from './RythmGame';
 import { useGame, Direction, Position } from '../contexts/GameContext';
-import { booths, junimos, characters } from '../data/gameData';
+import { 
+  booths, 
+  junimoDefinitions,
+  characters, 
+  trees, 
+  flowers, 
+  pathSegments, 
+  decorationsData as newDecorations 
+} from '../data/gameData';
+import type { JunimoDefinition, Tree as TreeType, Flower as FlowerType } from '../data/gameData';
 
 type FairgroundProps = {
   // Props if needed
@@ -32,6 +41,15 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
   const [isRythmGameOpen, setIsRythmGameOpen] = useState(false);
   const [currentGameBoothId, setCurrentGameBoothId] = useState<string | null>(null);
+
+  // State for dynamically placed Junimos
+  interface PlacedJunimo extends JunimoDefinition {
+    position: Position;
+    color: string; // For rendering if not using sprites for Junimos yet
+    width: number;
+    height: number;
+  }
+  const [placedJunimos, setPlacedJunimos] = useState<PlacedJunimo[]>([]);
 
   const keysPressed = useRef<Set<string>>(new Set());
   const animationFrameId = useRef<number | null>(null);
@@ -71,6 +89,65 @@ const Fairground: React.FC<FairgroundProps> = () => {
       setCameraPosition({ x: clampedCameraX, y: clampedCameraY });
     }
   }, [playerPosition, setCameraPosition, worldSize, displayAreaWidth, displayAreaHeight, cameraPosition.x, cameraPosition.y]); // Added camera pos to deps for the check
+
+  // --- Junimo Placement Logic ---
+  useEffect(() => {
+    const staticObstacles = [
+      ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT })),
+      ...trees.map(t => ({ x: t.position.x, y: t.position.y, width: t.width, height: t.height })),
+      ...pathSegments.map(p => ({ ...p.rect })),
+      ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height }))
+    ];
+
+    const tempPlacedJunimos: PlacedJunimo[] = [];
+    const maxAttempts = 100; // Prevent infinite loops
+
+    junimoDefinitions.forEach(junimoDef => {
+      let placed = false;
+      for (let i = 0; i < maxAttempts; i++) {
+        const potentialX = Math.random() * (worldSize.width - JUNIMO_WIDTH);
+        const potentialY = Math.random() * (worldSize.height - JUNIMO_HEIGHT);
+        const junimoRect = { x: potentialX, y: potentialY, width: JUNIMO_WIDTH, height: JUNIMO_HEIGHT };
+
+        let collision = false;
+        // Check against static obstacles
+        for (const obs of staticObstacles) {
+          if (checkCollision(junimoRect, obs)) {
+            collision = true;
+            break;
+          }
+        }
+        // Check against already temp placed Junimos
+        if (!collision) {
+          for (const placedJ of tempPlacedJunimos) {
+            if (checkCollision(junimoRect, {x: placedJ.position.x, y: placedJ.position.y, width: placedJ.width, height: placedJ.height})) {
+              collision = true;
+              break;
+            }
+          }
+        }
+
+        if (!collision) {
+          tempPlacedJunimos.push({
+            ...junimoDef,
+            position: { x: potentialX, y: potentialY },
+            // Assign a random color for now, can be replaced by sprite logic later
+            color: `hsl(${Math.random() * 360}, 100%, 75%)`,
+            width: JUNIMO_WIDTH,
+            height: JUNIMO_HEIGHT,
+          });
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        console.warn(`Could not place junimo ${junimoDef.id} without collision after ${maxAttempts} attempts.`);
+        // Optionally, place it at a default fallback position or don't place it
+      }
+    });
+    setPlacedJunimos(tempPlacedJunimos);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldSize.width, worldSize.height]); // Only run once on mount, worldSize changes
 
   // --- Collision Detection Helper ---
   const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
@@ -116,20 +193,27 @@ const Fairground: React.FC<FairgroundProps> = () => {
         })),
         // NPCs (position is relative to booth, adjust based on NPC.tsx logic)
         ...Object.values(booths).map(booth => ({
-          x: booth.position.x + 7, // Offset by (NPC container width (48) - NPC visual width (35)) / 2
-          y: booth.position.y - 80, // NPC y is 80px above booth y in NPC.tsx
+          x: booth.position.x + 7, 
+          y: booth.position.y - 80, 
           width: NPC_WIDTH,
           height: NPC_HEIGHT,
         })),
-        // Junimos (only active ones)
-        ...junimos
+        // Junimos (now from placedJunimos state, only active ones)
+        ...placedJunimos
           .filter(junimo => !junimosFound.includes(junimo.id))
           .map(junimo => ({
             x: junimo.position.x,
             y: junimo.position.y,
-            width: JUNIMO_WIDTH,
-            height: JUNIMO_HEIGHT,
+            width: junimo.width, // Use defined width for collision
+            height: junimo.height, // Use defined height for collision
           })),
+        // Trees (using updated dimensions from gameData)
+        ...trees.map(tree => ({
+          x: tree.position.x,
+          y: tree.position.y,
+          width: tree.width,
+          height: tree.height,
+        })),
       ];
 
       // Check horizontal collision
@@ -313,9 +397,114 @@ const Fairground: React.FC<FairgroundProps> = () => {
     addFoundJunimo(junimoId);
   };
 
+  // Create path elements from game data
+  const pathElements = pathSegments.map((segment) => {
+    if (!segment.rect) return null; // Only render if rect is defined for now
+
+    let backgroundColor = '#A0522D'; // Default dirt
+    if (segment.type === 'gravel') backgroundColor = '#BDBDBD'; // Light grey for gravel
+    else if (segment.type === 'stone') backgroundColor = '#808080'; // Grey for stone
+
+    return (
+      <div
+        key={segment.id}
+        style={{
+          position: 'absolute',
+          top: `${segment.rect.y}px`,
+          left: `${segment.rect.x}px`,
+          width: `${segment.rect.width}px`,
+          height: `${segment.rect.height}px`,
+          backgroundColor: backgroundColor,
+          zIndex: 1, // Ensure paths are below other elements like player, booths
+        }}
+      />
+    );
+  });
+  
+  // Create tree elements from game data
+  const treeElements = trees.map((tree: TreeType) => {
+    return (
+      <div
+        key={tree.id}
+        style={{
+          position: 'absolute',
+          top: `${tree.position.y}px`,
+          left: `${tree.position.x}px`,
+          width: `${tree.spriteSheet.width}px`,
+          height: `${tree.spriteSheet.height}px`,
+          backgroundImage: `url('${tree.spriteSheet.src}')`,
+          backgroundPosition: `-${tree.spriteSheet.x}px -${tree.spriteSheet.y}px`,
+          backgroundRepeat: 'no-repeat',
+          zIndex: 3, 
+        }}
+      />
+    );
+  });
+
+  // Create flower elements
+  const flowerElements = flowers.map((flower: FlowerType) => { 
+    // Calculate scaling factors based on desired render size vs. original sprite segment size
+    const scaleFactorX = flower.width / flower.spriteSheet.width; // e.g., 48 / 200
+    const scaleFactorY = flower.height / flower.spriteSheet.height; // e.g., 48 / 250
+
+    return (
+      <div // Outer viewport div
+        key={flower.id}
+        style={{
+          position: 'absolute',
+          top: `${flower.position.y}px`,
+          left: `${flower.position.x}px`,
+          width: `${flower.width}px`, // Desired rendered width (e.g., 48px)
+          height: `${flower.height}px`,// Desired rendered height (e.g., 48px)
+          overflow: 'hidden',      // Essential for clipping
+          zIndex: 2,
+          // border: '1px solid orange', // Debug border for the viewport - REMOVED
+        }}
+      >
+        <div // Inner div for displaying and scaling the sprite
+          style={{
+            width: `${flower.spriteSheet.width}px`, // Original sprite segment width (e.g., 200px)
+            height: `${flower.spriteSheet.height}px`,// Original sprite segment height (e.g., 250px)
+            backgroundImage: `url(${flower.spriteSheet.src})`,
+            backgroundPosition: `-${flower.spriteSheet.x}px -${flower.spriteSheet.y}px`,
+            backgroundRepeat: 'no-repeat',
+            transformOrigin: 'top left',
+            transform: `scale(${scaleFactorX}, ${scaleFactorY})`,
+            imageRendering: 'pixelated', // For crisp scaling
+            // border: '1px solid lime', // Temporary debug border for inner scaled div
+          }}
+        />
+      </div>
+    );
+  });
+
+  // Create new decoration elements
+  const newDecorationElements = newDecorations.map((decor) => {
+    let backgroundColor = '#A9A9A9'; // Default dark grey for rocks
+    if (decor.type === 'log') backgroundColor = '#8B4513'; // Brown for log
+    else if (decor.type === 'fence_post') backgroundColor = '#A0522D'; // Sienna for fence
+    else if (decor.type === 'flower_pot') backgroundColor = '#D2691E'; // Chocolate for pot
+
+    return (
+      <div
+        key={decor.id}
+        style={{
+          position: 'absolute',
+          top: `${decor.position.y}px`,
+          left: `${decor.position.x}px`,
+          width: `${decor.width}px`,
+          height: `${decor.height}px`,
+          backgroundColor: backgroundColor,
+          borderRadius: decor.type === 'rock_small' || decor.type === 'rock_large' ? '30%' : '2px',
+          zIndex: 2, // Decorations generally at a lower z-index
+        }}
+      />
+    );
+  });
+
   // Create booth elements from the game data
   const boothElements = Object.values(booths).map((booth) => (
-    <div 
+    <div
       key={booth.id}
       onClick={() => {
         // Use the generic handler for ALL booth types on click
@@ -326,19 +515,20 @@ const Fairground: React.FC<FairgroundProps> = () => {
         position: 'absolute',
         top: `${booth.position.y}px`,
         left: `${booth.position.x}px`,
-        width: '60px',
-        height: '60px',
-        backgroundColor: '#8B4513', // Booth color
-        border: '3px solid #654321',
-        borderRadius: '5px',
+        width: '70px', // Slightly larger
+        height: '70px',// Slightly larger
+        backgroundColor: '#A0522D', // Changed color for more 'wooden' look
+        border: '4px solid #5C3317', // Darker border
+        borderRadius: '8px', // More rounded
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
         color: 'white',
         fontWeight: 'bold',
-        fontSize: '10px',
-        boxShadow: '0 3px 6px rgba(0,0,0,0.3)',
+        fontSize: '11px', // Slightly larger text
+        boxShadow: '0 5px 10px rgba(0,0,0,0.4)', // Enhanced shadow
         cursor: 'pointer',
+        zIndex: 5, // Ensure booths are above paths and some decorations
       }}
     >
       {booth.name}
@@ -360,8 +550,8 @@ const Fairground: React.FC<FairgroundProps> = () => {
     />
   ));
 
-  // Create Junimo elements
-  const junimoElements = junimos
+  // Create Junimo elements from placedJunimos state
+  const junimoElements = placedJunimos
     .filter(junimo => !junimosFound.includes(junimo.id))
     .map((junimo) => (
       <div
@@ -371,13 +561,14 @@ const Fairground: React.FC<FairgroundProps> = () => {
           position: 'absolute',
           top: `${junimo.position.y}px`,
           left: `${junimo.position.x}px`,
-          width: '30px',
-          height: '30px',
-          backgroundColor: junimo.color,
-          borderRadius: '50%',
+          width: `${junimo.width}px`, // Using defined width
+          height: `${junimo.height}px`, // Using defined height
+          backgroundColor: junimo.color, // Using the randomly assigned color for now
+          borderRadius: '50%', // Keep if not using Junimo sprites yet
           boxShadow: '0 0 10px rgba(0,0,0,0.3)',
           cursor: 'pointer',
           animation: 'bounce 1s infinite alternate',
+          zIndex: 4, // Junimos should be fairly prominent
         }}
       />
     ));
@@ -493,6 +684,18 @@ const Fairground: React.FC<FairgroundProps> = () => {
           />
         ))}
         
+        {/* Paths */}
+        {pathElements}
+
+        {/* Trees */}
+        {treeElements}
+
+        {/* Flowers */}
+        {flowerElements}
+
+        {/* New Decorations */}
+        {newDecorationElements}
+
         {/* Booths */}
         {boothElements}
         
@@ -553,7 +756,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         <br />
         Camera: x={cameraPosition.x.toFixed(0)}, y={cameraPosition.y.toFixed(0)}
         <br />
-        Junimos Found: {junimosFound.length}/{junimos.length}
+        Junimos Found: {junimosFound.length}/{junimoDefinitions.length} {/* Use junimoDefinitions for total count */}
       </div>
       
       {/* Controls help */}
