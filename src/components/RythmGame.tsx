@@ -6,6 +6,8 @@ import './RythmGame.css';
 // Import assets from src folder
 import fortnightAudio from '../assets/audio/fortnight.mp3';
 import fortnightMidi from '../assets/audio/fortnight.mid';
+import birdsAudio from '../assets/audio/birds.mp3';
+import birdsMidi from '../assets/audio/birds.mid';
 
 interface RythmGameProps {
   boothId: string; // To potentially fetch/store high scores
@@ -16,8 +18,8 @@ interface RythmGameProps {
 const LANE_KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight']; // Or use 'a', 's', 'k', 'l' etc.
 const NUM_LANES = LANE_KEYS.length;
 // Removed NOTE_SPEED constant as it's calculated dynamically
-const HIT_WINDOW_PERFECT = 50; // Milliseconds for perfect hit
-const HIT_WINDOW_GOOD = 100; // Milliseconds for good hit
+const HIT_WINDOW_PERFECT = 100; // Milliseconds for perfect hit
+const HIT_WINDOW_GOOD = 225; // Milliseconds for good hit
 const NOTE_PREVIEW_TIME = 2; // Seconds before note reaches target line
 
 interface Note {
@@ -41,6 +43,7 @@ interface Song {
 // --- Song Data (Using imported assets) ---
 const songs: Song[] = [
     { id: 'fortnight', title: 'Fortnight', artist: 'Hailey', audioUrl: fortnightAudio, midiUrl: fortnightMidi },
+    { id: 'birds', title: 'Birds of a Feather', artist: 'Billie Eilish', audioUrl: birdsAudio, midiUrl: birdsMidi },
 ];
 
 const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
@@ -399,8 +402,8 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
         console.log('[GameState Effect] Pausing transport...');
         if (Tone.Transport.state === 'started') {
             Tone.Transport.pause();
-            // playerRef.current?.stop(); // Changed my mind: player should pause with transport. If not, it's a deeper issue.
-            console.log("[GameState Effect] Transport paused. State:", Tone.Transport.state);
+            playerRef.current?.stop(); // Explicitly stop the player when pausing
+            console.log("[GameState Effect] Transport paused and Player stopped. State:", Tone.Transport.state);
         }
     } else if (gameState === 'finished' || gameState === 'idle') {
         // Stop transport if it's running or paused
@@ -547,22 +550,30 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
                 {LANE_KEYS.map((key, index) => (
                     <div key={index} className="note-lane">
                         {/* Render notes currently active in this lane */}
-                        {activeNotes.filter(note => note.lane === index).map(note => (
-                            <div
-                                key={note.id}
-                                className={`note ${note.hitResult?.toLowerCase() ?? ''}`}
-                                style={{
-                                    top: `${note.position}px`,
-                                    // TODO: Add dynamic height based on note.duration * calculatedSpeed for hold notes
-                                    // height: `${Math.max(20, note.duration * calculatedSpeed * 0.9)}px`
-                                }}
-                            />
-                        ))}
+                        {activeNotes.filter(note => note.lane === index).map(note => {
+                            let arrowClass = '';
+                            if (note.lane === 0) arrowClass = 'note-arrow-left';
+                            else if (note.lane === 1) arrowClass = 'note-arrow-down';
+                            else if (note.lane === 2) arrowClass = 'note-arrow-up';
+                            else if (note.lane === 3) arrowClass = 'note-arrow-right';
+
+                            return (
+                                <div
+                                    key={note.id}
+                                    className={`note ${note.hitResult?.toLowerCase() ?? ''}`}
+                                    style={{
+                                        top: `${note.position}px`,
+                                    }}
+                                >
+                                    <div className={`note-arrow-shape ${arrowClass}`}></div>
+                                </div>
+                            );
+                        })}
                         {/* Hit Zone at the bottom of the lane */}
                          <div className="hit-zone">
                             <div className={`key-indicator ${hitFeedback[index] ? 'hit-feedback-' + hitFeedback[index]?.toLowerCase() : ''}`}>{key.replace('Arrow', '')}</div>
                             {/* Display hit result text (Perfect/Good/Miss) */} 
-                            {hitFeedback[index] && <span className="hit-result-text">{hitFeedback[index]}</span>}
+                            {hitFeedback[index] && <span className={`hit-result-text ${hitFeedback[index]?.toLowerCase()}`}>{hitFeedback[index]}</span>}
                         </div>
                     </div>
                 ))}

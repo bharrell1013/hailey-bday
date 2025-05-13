@@ -1,199 +1,367 @@
 /* RythmGame.css */
 
+/* Stardew Valley Inspired Theme */
+
 .rythm-game-overlay {
     position: fixed;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.6);
+    background-color: rgba(0, 0, 0, 0.7); /* Darker overlay for focus */
     display: flex;
     justify-content: center;
     align-items: center;
     z-index: 1000;
+    font-family: 'Arial', sans-serif; /* Consistent font */
 }
 
 .rythm-game-container {
-    background-color: #fff;
-    padding: 30px;
-    border-radius: 15px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    background-color: #f0d098; /* Parchment/light wood background */
+    padding: 25px;
+    border-radius: 12px; /* Slightly larger radius */
+    border: 4px solid #8b5a2b; /* Dark brown border */
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.35);
     position: relative;
     width: 90%;
-    max-width: 600px; /* Adjust as needed */
-    min-height: 500px; /* Ensure enough height for notes */
+    max-width: 650px; /* DECREASED max-width */
+    min-height: 520px; /* DECREASED min-height */
     display: flex;
     flex-direction: column;
-    align-items: center; /* Center title/controls */
+    align-items: center;
+    color: #4a3b2a; /* Darker text for readability */
 }
 
 .rythm-game-close-button {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    background: none;
-    border: none;
-    font-size: 2rem;
+    top: 12px;
+    right: 12px;
+    background-color: #d7b789; /* Button background */
+    border: 2px solid #8b5a2b; /* Dark brown border */
+    color: #8b5a2b; /* Dark brown icon */
+    font-size: 1.8rem;
     cursor: pointer;
-    color: #aaa;
     line-height: 1;
+    border-radius: 6px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
 }
 
 .rythm-game-close-button:hover {
-    color: #333;
+    background-color: #c8a87a;
+    color: #61411d;
+}
+.rythm-game-close-button:disabled {
+    background-color: #b09a7e;
+    color: #7a6854;
+    cursor: not-allowed;
+    border-color: #7a6854;
 }
 
 .rythm-game-container h2 {
     margin-top: 0;
     margin-bottom: 20px;
-    color: #333;
+    color: #61411d; /* Darker brown for titles */
     text-align: center;
+    font-size: 2.2em;
+}
+.rythm-game-container h3 {
+    color: #8b5a2b;
+    margin-bottom: 15px;
 }
 
 .game-stats {
     display: flex;
     justify-content: space-around;
     width: 100%;
-    margin-bottom: 15px;
-    font-size: 0.9rem;
-    color: #555;
+    margin-bottom: 20px;
+    font-size: 1rem; /* Increased font size */
+    color: #61411d; /* Darker text */
+}
+
+.game-stats span {
+    background-color: #d7b789; /* Light wood/parchment for stat items */
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #8b5a2b;
 }
 
 .game-area {
     width: 100%;
-    height: 400px; /* Adjust height as needed */
-    background-color: #f0f0f0;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    position: relative; /* Crucial for note positioning */
-    overflow: hidden; /* Hide notes outside the area */
+    height: 390px; /* DECREASED height */
+    background-color: #d7b789; /* Slightly darker wood/parchment for game area */
+    border: 2px solid #8b5a2b; /* Dark brown border */
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
     display: flex;
-    justify-content: space-around; /* Distribute lanes */
+    justify-content: space-around;
 }
 
 .note-lane {
     flex: 1;
-    border-left: 1px dashed #ddd;
-    border-right: 1px dashed #ddd;
-    position: relative; /* For note positioning within lane */
+    border-left: 2px dashed #b89a74; /* Dashed lane separator */
+    position: relative;
     height: 100%;
 }
-
 .note-lane:first-child {
     border-left: none;
 }
 
-.note-lane:last-child {
-    border-right: none;
-}
-
+/* --- Enhanced Hit Zone --- */
 .hit-zone {
     position: absolute;
-    bottom: 0;
+    bottom: 10px; /* Raise slightly from the very bottom */
     left: 0;
     width: 100%;
-    height: 50px; /* Height of the target area */
-    background-color: rgba(0, 0, 0, 0.1);
-    border-top: 2px solid #888;
-    display: flex;
-    flex-direction: column; /* Stack key indicator and text */
-    justify-content: center;
-    align-items: center;
+    height: 60px; /* Increased height for visual prominence */
+    /* background-color: rgba(139, 90, 43, 0.2); /* Subtle brown tint */
+    display: flex; /* For aligning key indicators within it if needed, though they are per-lane */
+    align-items: flex-end; /* Align items to the bottom of this zone */
+}
+
+/* Target line visual - This will be a pseudo-element on the game-area or individual hit-zones */
+.game-area::after { /* A single line across the bottom of game-area, just above hit-zone content */
+    content: '';
+    position: absolute;
+    bottom: 68px; /* (hit-zone height + small gap) */
+    left: 5%; /* Indent slightly */
+    right: 5%;
+    width: 90%;
+    height: 4px; /* Thicker line */
+    background-color: #FFD700; /* Gold color for target line */
+    border-radius: 2px;
+    box-shadow: 0 0 5px #FFD700, 0 0 10px #FFD700;
+    z-index: 1; /* Below notes but above lane background */
 }
 
 .key-indicator {
-    font-size: 1.5rem;
+    /* Positioned at the bottom of each lane, within the conceptual 'hit-zone' area */
+    position: absolute;
+    bottom: 5px; /* Small gap from lane bottom */
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 1.8rem; /* Larger key text */
     font-weight: bold;
-    color: #555;
-    padding: 5px;
-    background-color: rgba(255, 255, 255, 0.7);
-    border-radius: 4px;
-    min-width: 30px; /* Ensure minimum width */
+    color: #f0d098; /* Light text on dark key */
+    padding: 10px 15px;
+    background-color: #8b5a2b; /* Dark brown key */
+    border: 2px solid #61411d; /* Darker border for key */
+    border-radius: 6px;
+    min-width: 50px;
     text-align: center;
-    transition: background-color 0.1s ease; /* Feedback transition */
+    transition: background-color 0.1s ease, transform 0.1s ease;
+    z-index: 2; /* Above target line */
 }
 
-/* Hit Feedback Styles */
+/* Hit Feedback Styles on Key Indicator */
 .hit-feedback-perfect {
-    background-color: #4CAF50; /* Green for perfect */
+    background-color: #5cb85c; /* Success green */
     color: white;
+    transform: translateX(-50%) scale(1.1); /* Pop effect */
 }
 .hit-feedback-good {
-    background-color: #2196F3; /* Blue for good */
-     color: white;
+    background-color: #5bc0de; /* Info blue */
+    color: white;
+    transform: translateX(-50%) scale(1.05);
 }
 .hit-feedback-miss {
-    background-color: #f44336; /* Red for miss */
-     color: white;
+    background-color: #d9534f; /* Danger red */
+    color: white;
 }
 
 .hit-result-text {
     position: absolute;
-    top: -30px; /* Position above the key indicator */
+    bottom: 75px; /* Position above the key indicator and target line */
+    left: 50%;
+    transform: translateX(-50%);
     font-weight: bold;
-    font-size: 1.1rem;
-    color: #333;
-    animation: fadeUp 0.5s ease-out forwards;
+    font-size: 1.5rem; /* Larger feedback text */
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    animation: fadeUpScore 0.6s ease-out forwards;
+    z-index: 3; /* Above notes and key indicators */
 }
 
-@keyframes fadeUp {
-    from { opacity: 1; transform: translateY(0); }
-    to { opacity: 0; transform: translateY(-20px); }
+/* Specific colors for hit result text */
+.hit-result-text.perfect { color: #FFD700; } /* Gold */
+.hit-result-text.good { color: #7FFF00; } /* Chartreuse Green */
+.hit-result-text.miss { color: #DC143C; } /* Crimson */
+
+@keyframes fadeUpScore {
+    from { opacity: 1; transform: translate(-50%, 0); }
+    to { opacity: 0; transform: translate(-50%, -25px); }
 }
 
 .note {
     position: absolute;
-    left: 10%; /* Center note within lane */
-    width: 80%;
-    height: 20px; /* Height of a standard note */
-    background-color: #3498db; /* Example note color */
-    border-radius: 3px;
-    /* bottom: 0; Set via style prop */
-    transform: translateY(100%); /* Start notes from the bottom and move up? Let's try bottom prop */
-     will-change: bottom; /* Performance hint */
+    left: 15%; /* Centered within lane */
+    width: 70%;
+    height: 28px; /* INCREASED height */
+    background-color: #77aadd; /* Muted blue for notes */
+    border: 1px solid #5588cc;
+    border-bottom-width: 4px; /* INCREASED border-bottom-width */
+    border-radius: 5px;
+    will-change: top; /* Changed from bottom to top */
+    z-index: 1; /* Ensure notes are above lane, below feedback text */
 }
 
-/* Styling for hit notes (optional) */
 .note.perfect {
-    background-color: #4CAF50;
-    opacity: 0.5;
+    background-color: #5cb85c; /* Match feedback green */
+    border-color: #4cae4c;
+    opacity: 0.7;
 }
 .note.good {
-    background-color: #2196F3;
-     opacity: 0.5;
+    background-color: #5bc0de; /* Match feedback blue */
+    border-color: #46b8da;
+    opacity: 0.7;
 }
 .note.miss {
-   /* Keep original color or maybe gray out? */
-   background-color: #9e9e9e;
-   opacity: 0.3;
+   background-color: #777; /* Grey out missed notes */
+   border-color: #555;
+   opacity: 0.5;
 }
 
-.game-controls {
-    margin-top: 20px;
-    display: flex;
-    gap: 10px;
+/* Styles for Arrow Shapes Inside Notes */
+.note-arrow-shape {
+    width: 0;
+    height: 0;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%); /* Center the arrow */
+    /* Default border color, can be overridden if needed */
+    /* border-color: transparent; will be set by specific arrow classes */
 }
 
+.note-arrow-left {
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    border-right: 12px solid #f0d098; /* Arrow color - light like container bg */
+}
+
+.note-arrow-right {
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    border-left: 12px solid #f0d098; /* Arrow color */
+}
+
+.note-arrow-up {
+    border-left: 10px solid transparent;
+    border-right: 10px solid transparent;
+    border-bottom: 12px solid #f0d098; /* Arrow color */
+}
+
+.note-arrow-down {
+    border-left: 10px solid transparent;
+    border-right: 10px solid transparent;
+    border-top: 12px solid #f0d098; /* Arrow color */
+}
+
+/* General Button Styling */
 .game-controls button,
-.rythm-game-container button { /* General button styling */
-    padding: 10px 20px;
-    font-size: 1rem;
-    border: none;
-    border-radius: 5px;
+.song-selection button,
+.game-results button,
+.rythm-game-container > .game-controls > button { /* More specific for start/change song */
+    padding: 12px 22px;
+    font-size: 1.1rem;
+    border: 2px solid #8b5a2b; /* Dark brown border */
+    border-radius: 8px;
     cursor: pointer;
-    background-color: #5c67f2;
-    color: white;
-    transition: background-color 0.2s ease;
+    background-color: #d7b789; /* Light wood/parchment */
+    color: #61411d; /* Dark brown text */
+    transition: background-color 0.2s ease, transform 0.1s ease;
+    font-weight: bold;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
 }
 
-.rythm-game-container button:hover {
-    background-color: #4a54cc;
+.game-controls button:hover,
+.song-selection button:hover,
+.game-results button:hover,
+.rythm-game-container > .game-controls > button:hover {
+    background-color: #c8a87a; /* Slightly darker on hover */
+    transform: translateY(-1px);
 }
 
 .rythm-game-container button:disabled {
-    background-color: #ccc;
+    background-color: #b09a7e; /* Muted for disabled */
+    color: #7a6854;
     cursor: not-allowed;
+    border-color: #7a6854;
+    box-shadow: none;
 }
+.song-selection {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    align-items: center;
+    width: 100%;
+}
+
+.game-controls {
+    margin-top: 25px;
+    display: flex;
+    gap: 15px; /* Increased gap */
+    justify-content: center; /* Center controls */
+    width: 100%;
+}
+
+/* Game Results (Finished State) */
+.game-results {
+    background-color: #e6cba0; /* Slightly lighter parchment for results panel */
+    padding: 25px;
+    border-radius: 8px;
+    border: 3px solid #8b5a2b;
+    text-align: center;
+    margin-top: 20px;
+    width: 80%;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+.game-results h3 {
+    color: #61411d;
+    font-size: 1.8em;
+    margin-bottom: 15px;
+}
+.game-results p {
+    color: #4a3b2a;
+    font-size: 1.1em;
+    margin-bottom: 10px;
+}
+.new-high-score {
+    color: #b8860b; /* DarkGoldenRod color for high score */
+    font-weight: bold;
+    font-size: 1.3em !important; /* Ensure it stands out */
+    animation: pulseHighScore 1.5s infinite;
+}
+
+@keyframes pulseHighScore {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+/* Ensure hit-zone div itself doesn't create its own background if key-indicators cover lanes */
+/* This rule is more of a structural clarification in how hit-zone is used in TSX */
+/* Each .note-lane should visually contain its own .key-indicator, and the .hit-zone div in TSX might be better placed inside each lane or removed if game-area::after handles the line */
+
+/* Modify hit-zone display in each lane to be more integrated */
+.note-lane .hit-zone { /* If hit-zone is per lane */
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 70px; /* Match game-area::after positioning reference */
+    /* background-color: rgba(0,0,0,0.05); /* Very subtle highlight for the zone */
+    display: flex;
+    justify-content: center;
+    align-items: flex-end; /* Key indicator at the bottom */
+    padding-bottom: 5px; /* To align key-indicator base */
+}
+/* Remove the global .hit-zone if it's now per-lane */
+/* If .hit-zone is global, ensure key-indicators are correctly placed relative to it */
 
 /* Placeholder for song selection */
 div > h3 + p {

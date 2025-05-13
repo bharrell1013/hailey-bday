@@ -4,7 +4,7 @@ import './MemoryGame.css'; // We'll create this CSS file next
 // Define the structure for a card
 interface Card {
   id: number;
-  color: string; // Placeholder for image later
+  imageSrc: string; // Changed from color to imageSrc
   isFlipped: boolean;
   isMatched: boolean;
 }
@@ -18,7 +18,6 @@ interface MemoryGameProps {
 // --- Game Configuration ---
 const GRID_SIZE = 4; // 4x4 grid
 const NUM_CARDS = GRID_SIZE * GRID_SIZE;
-const CARD_COLORS = ['#FF5733', '#33FF57', '#3357FF', '#F3FF33', '#FF33F3', '#33FFF3', '#DAF7A6', '#FFC300']; // 8 colors for 16 cards
 const FLIP_DELAY_MS = 750; // How long mismatched cards stay revealed
 
 // Helper function to shuffle an array
@@ -33,12 +32,26 @@ const shuffleArray = <T,>(array: T[]): T[] => {
 
 // Initialize the game board
 const initializeCards = (): Card[] => {
-  const colors = CARD_COLORS.slice(0, NUM_CARDS / 2);
-  const pairedColors = [...colors, ...colors];
-  const shuffledColors = shuffleArray(pairedColors);
-  return shuffledColors.map((color, index) => ({
+  // List of all available images (update this if you add/remove images)
+  const allImages = [
+    'IMG_7662.jpg', 'FullSizeRender.jpg', 'IMG_8661.jpg',
+    'IMG_7929.jpg', 'IMG_6451.jpg', 'IMG_3584.jpg', 'IMG_7821.jpg',
+    'IMG_6134.jpg', 'IMG_3667.jpg', 'IMG_8874.jpg', 'IMG_8859.jpg',
+    'IMG_8700.jpg', 'IMG_1528.jpg', 'IMG_1531.JPEG', 'IMG_9621.jpg',
+    'IMG_8807.jpg', 'IMG_1656.jpg', 'IMG_9396.jpg', 'IMG_8928.jpg',
+    'IMG_9476.jpg', 'IMG_9297.jpg'
+  ];
+
+  // Shuffle all images and pick the first 8 unique ones
+  const shuffledAllImages = shuffleArray(allImages);
+  const selectedImages = shuffledAllImages.slice(0, NUM_CARDS / 2);
+
+  const pairedImages = [...selectedImages, ...selectedImages];
+  const shuffledImagePairs = shuffleArray(pairedImages);
+
+  return shuffledImagePairs.map((imageSrc, index) => ({
     id: index,
-    color: color,
+    imageSrc: `assets/memory-game/${imageSrc}`, // Prepend path
     isFlipped: false,
     isMatched: false,
   }));
@@ -91,7 +104,7 @@ const MemoryGame: React.FC<MemoryGameProps> = ({ boothId, onClose }) => {
     if (newFlippedIndices.length === 2) {
       setIsChecking(true); // Prevent further clicks
       const [firstIndex, secondIndex] = newFlippedIndices;
-      if (cards[firstIndex].color === cards[secondIndex].color) {
+      if (cards[firstIndex].imageSrc === cards[secondIndex].imageSrc) {
         // Match found
         // Calculate the number of pairs that *will be* matched after this update
         const matchedPairsCount = cards.filter(card => card.isMatched).length / 2 + 1;
@@ -185,8 +198,9 @@ const MemoryGame: React.FC<MemoryGameProps> = ({ boothId, onClose }) => {
                 <div className="memory-card-front">
                   {/* Default card back */}
                 </div>
-                <div className="memory-card-back" style={{ backgroundColor: card.color }}>
-                  {/* Color shown when flipped */}
+                <div className="memory-card-back">
+                  {/* Image shown when flipped */}
+                  <img src={card.imageSrc} alt="Memory Card" />
                 </div>
               </div>
             </div>
