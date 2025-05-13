@@ -38,7 +38,7 @@ export const booths = {
     id: 'secretBooth',
     name: "Secret Surprise",
     position: { x: 1800, y: 1600 },
-    characterId: 'bakugo', // Using same character temporarily
+    characterId: 'levi', // Using same character temporarily
     miniGameType: 'surprise',
     rewardItemId: 'specialGift'
   },
@@ -121,6 +121,18 @@ export const characters: Record<string, Character> = {
         "Try harder next time."
       ],
       fortunes: [] // Placeholder for fortunes if needed
+    }
+  },
+  levi: {
+    id: 'levi',
+    name: 'Levi Ackerman',
+    spriteFile: 'char3.png',
+    portraitFile: 'char3.png',
+    dialogues: {
+      greeting: ["Oi, brat. What do you want?"],
+      gameWin: ["Tch. Don't get it twisted."],
+      gameLoss: ["Clean this mess up."],
+      fortunes: ["Your future is... clean."]
     }
   },
   // You can add more characters following the same structure
