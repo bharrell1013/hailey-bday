@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as Tone from 'tone';
-import { Midi } from '@tonejs/midi';
+import { Midi, type Track } from '@tonejs/midi';
 import './RythmGame.css';
 
 // Import assets from src folder
@@ -49,15 +49,16 @@ const songs: Song[] = [
 const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [activeNotes, setActiveNotes] = useState<Note[]>([]); // Notes currently visible on screen
+  const [activeNotes, setActiveNotes] = useState<Note[]>([]);
   const [score, setScore] = useState<number>(0);
   const [combo, setCombo] = useState<number>(0);
   const [multiplier, setMultiplier] = useState<number>(1);
-  const [gameState, setGameState] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'finished'>('idle');
-  const [gameTime, setGameTime] = useState<number>(0); // Time elapsed in the current game attempt
-  const [hitFeedback, setHitFeedback] = useState<{ [key: number]: string | null }>({}); // Feedback per lane
-  const [highScore, setHighScore] = useState<number | null>(null); // High score state
+  const [gameState, setGameState] = useState<'idle' | 'loading' | 'trackSelection' | 'playing' | 'paused' | 'finished'>('idle');
+  const [gameTime, setGameTime] = useState<number>(0);
+  const [hitFeedback, setHitFeedback] = useState<{ [key: number]: string | null }>({});
+  const [highScore, setHighScore] = useState<number | null>(null);
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
+  const [selectedMidiTrackIndex, setSelectedMidiTrackIndex] = useState<number | null>(null);
 
   const gameContainerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Tone.Player | null>(null);
@@ -75,81 +76,38 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
     setMultiplier(1);
     setGameTime(0);
     setIsNewHighScore(false);
+    setSelectedMidiTrackIndex(null);
+    setHighScore(null);
+
     if (gameEndTimeoutRef.current) {
-        Tone.Transport.clear(gameEndTimeoutRef.current); // Clear previous game end schedule
+        Tone.Transport.clear(gameEndTimeoutRef.current);
         gameEndTimeoutRef.current = null;
     }
 
-    // Load high score for the selected song
-    const savedScore = localStorage.getItem(`rythmGameHighScore_${boothId}_${song.id}`);
-    setHighScore(savedScore ? parseInt(savedScore, 10) : null);
-    console.log(`Loaded high score for ${song.id}: ${savedScore}`);
-
     try {
-        await Tone.start(); // Required for user gesture
+        await Tone.start();
         console.log("AudioContext attempted start. State:", Tone.context.state);
 
-        // Dispose previous player if exists
         if (playerRef.current) {
             playerRef.current.dispose();
         }
-        Tone.Transport.cancel(); // Clear ALL previous Transport schedules
-        Tone.Transport.position = 0; // Reset transport position
+        Tone.Transport.cancel();
+        Tone.Transport.position = 0;
 
-        // 1. Create the player
         console.log("Creating Tone.Player...");
         const player = new Tone.Player().toDestination();
         playerRef.current = player;
 
-        // 2. Explicitly load and wait for the audio file for *this* player
         console.log(`Attempting to load audio: ${song.audioUrl}`);
         await player.load(song.audioUrl);
         console.log(`Audio loaded successfully for player: ${song.title}, Duration: ${player.buffer.duration}`);
 
-        // 3. *After* audio is loaded, load the MIDI
         console.log(`Attempting to load MIDI: ${song.midiUrl}`);
         const midi = await Midi.fromUrl(song.midiUrl);
         midiDataRef.current = midi;
-        console.log(`MIDI loaded successfully: ${song.title}`);
+        console.log(`MIDI loaded successfully: ${song.title}, with ${midi.tracks.length} tracks.`);
 
-        // 4. Process MIDI and schedule notes (now that both are loaded)
-        const scheduledNotes: Note[] = [];
-        let processedTrack = false;
-        console.log(`MIDI has ${midi.tracks.length} tracks.`);
-
-        // Iterate through tracks to find the first one with notes
-        for (let i = 0; i < midi.tracks.length; i++) {
-            const track = midi.tracks[i];
-            if (track.notes.length > 0 && !processedTrack) {
-                console.log(`Processing notes from track ${i} (${track.name || 'No Name'}). Instrument: ${track.instrument.name}. Note Count: ${track.notes.length}`);
-                track.notes.forEach((note) => {
-                    // No sampling for now, add all notes from this track
-                    const lane = note.midi % NUM_LANES;
-                    scheduledNotes.push({
-                        id: `${note.ticks}-${note.midi}-${note.time}`, // More unique ID
-                        time: note.time,
-                        lane: lane,
-                        duration: note.duration,
-                        position: -1, // Start off-screen (will be calculated in gameLoop)
-                        hasBeenHit: false,
-                        hitResult: null,
-                    });
-                });
-                processedTrack = true; // Stop after processing the first track with notes
-                // break; // Uncomment this line if you strictly want only the *very first* track with notes
-            }
-        }
-
-        if (!processedTrack) {
-            console.warn(`No tracks with notes found in the MIDI file.`);
-            // Handle the case where the MIDI might be empty or structured differently
-        }
-
-        scheduledNotes.sort((a, b) => a.time - b.time);
-        setNotes(scheduledNotes);
-        console.log(`Scheduled ${scheduledNotes.length} notes`);
-
-        // Schedule game end event
+        // Schedule game end event based on audio duration
         if (playerRef.current && playerRef.current.loaded) {
             const duration = playerRef.current.buffer.duration;
             const eventId = Tone.Transport.scheduleOnce((time) => {
@@ -165,56 +123,97 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
             console.log(`Game end scheduled at ${duration + 0.5} seconds with ID: ${eventId}`);
         }
 
-        // 5. Finally, set the song and update game state
         setCurrentSong(song);
-        setGameState('idle'); // Ready to play
+        setGameState('trackSelection');
 
     } catch (error) {
         console.error("Error loading song:", error);
         alert(`Failed to load song: ${error instanceof Error ? error.message : String(error)}`);
-        setGameState('idle'); // Reset state on error
-        setCurrentSong(null); // Clear current song on error
+        setGameState('idle');
+        setCurrentSong(null);
+        setSelectedMidiTrackIndex(null);
+        midiDataRef.current = null;
     }
-  }, [boothId]); // Removed gameState dependency
+  }, [boothId]);
 
+  const selectTrack = useCallback((trackIndex: number) => {
+    if (!currentSong || !midiDataRef.current || !midiDataRef.current.tracks[trackIndex]) {
+      console.error("Cannot select track: Missing current song, MIDI data, or track index is invalid.");
+      setGameState('idle'); // Go back to a safe state
+      setCurrentSong(null); // Clear song to force re-selection
+      return;
+    }
+
+    const track = midiDataRef.current.tracks[trackIndex];
+    if (track.notes.length === 0) {
+        console.warn(`Selected track ${trackIndex} has no notes. Please choose another track.`);
+        // Optionally, show an alert to the user
+        alert(`Track "${track.name || `Track ${trackIndex + 1}`}" has no notes. Please select a different track.`);
+        return; // Stay in trackSelection state
+    }
+
+    console.log(`Selected track ${trackIndex}: ${track.name || `Track ${trackIndex + 1}`}, Instrument: ${track.instrument.name}, Notes: ${track.notes.length}`);
+
+    const scheduledNotes: Note[] = [];
+    track.notes.forEach(note => {
+        const lane = note.midi % NUM_LANES;
+        scheduledNotes.push({
+            id: `${note.ticks}-${note.midi}-${note.time}-${trackIndex}`, // Include trackIndex for more unique ID if tracks can have identical notes
+            time: note.time,
+            lane: lane,
+            duration: note.duration,
+            position: -1,
+            hasBeenHit: false,
+            hitResult: null,
+        });
+    });
+    scheduledNotes.sort((a, b) => a.time - b.time);
+    setNotes(scheduledNotes);
+    console.log(`Scheduled ${scheduledNotes.length} notes from track ${trackIndex}`);
+
+    setSelectedMidiTrackIndex(trackIndex);
+
+    // Load high score for this specific song and track
+    const highScoreKey = `rythmGameHighScore_${boothId}_${currentSong.id}_${trackIndex}`;
+    const savedScore = localStorage.getItem(highScoreKey);
+    setHighScore(savedScore ? parseInt(savedScore, 10) : null);
+    console.log(`Loaded high score for ${currentSong.title} - Track ${trackIndex}: ${savedScore}`);
+    setIsNewHighScore(false); // Reset new high score flag
+
+    setGameState('idle'); // Ready to start playing this track
+
+  }, [currentSong, boothId]);
 
   // --- Game Loop (requestAnimationFrame) ---
   const gameLoop = useCallback((timestamp: number) => {
-    // Ensure game is playing and refs are available
     if (gameState !== 'playing' || !playerRef.current || !gameContainerRef.current) {
         gameLoopRef.current = requestAnimationFrame(gameLoop);
         return;
     }
 
-    // Get current time from Tone.Transport for synchronization
     const elapsed = Tone.Transport.seconds;
     setGameTime(elapsed);
 
     const containerHeight = gameContainerRef.current.offsetHeight;
-    const targetLineY = containerHeight; // Notes hit the bottom line
-    const calculatedSpeed = containerHeight / NOTE_PREVIEW_TIME; // Pixels per second
+    const targetLineY = containerHeight;
+    const calculatedSpeed = containerHeight / NOTE_PREVIEW_TIME;
+
+    // console.log(`Game Loop - Elapsed: ${elapsed.toFixed(2)}, NumNotes: ${notes.length}, ActiveNotes: ${activeNotes.length}`); // General log
 
     setActiveNotes(prevActiveNotes => {
-        // Work with a mutable copy, explicitly typed
         let currentActiveNotes: Note[] = [...prevActiveNotes];
 
-        // --- Add New Notes --- 
-        // Efficiently find notes that should *now* be within the preview window
         notes.forEach(note => {
-            // Conditions to add a note:
-            // 1. Not already hit
-            // 2. Not already in activeNotes
-            // 3. Its target time is within the preview window starting from now
             if (!note.hasBeenHit && 
                 !currentActiveNotes.some(an => an.id === note.id) &&
                 note.time >= elapsed && 
                 note.time < elapsed + NOTE_PREVIEW_TIME)
             {
-                // Calculate initial position based on how far into the preview window it should be
+                console.log(`Potentially activating note: ID=${note.id}, Time=${note.time.toFixed(2)}, Elapsed=${elapsed.toFixed(2)}, PreviewTime=${NOTE_PREVIEW_TIME}`);
                 const timeUntilHit = note.time - elapsed;
                 const initialPosition = targetLineY - (timeUntilHit * calculatedSpeed);
-                // Only add if it makes sense (e.g., not already past the target)
-                if (initialPosition > -50) { // Allow starting slightly above the view
+                console.log(`Note ${note.id}: timeUntilHit=${timeUntilHit.toFixed(2)}, initialPosition=${initialPosition.toFixed(2)}, targetLineY=${targetLineY}, calculatedSpeed=${calculatedSpeed.toFixed(2)}`);
+                if (initialPosition > -50) { 
                      currentActiveNotes.push({ ...note, position: initialPosition });
                 }
             }
@@ -348,22 +347,23 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
 
   // Function to process score and high score logic (moved up)
   const processEndOfGame = useCallback(() => {
-      if (playerRef.current && currentSong) { // Ensure song context exists
+      if (playerRef.current && currentSong && selectedMidiTrackIndex !== null) { // Ensure track context exists
           const currentFinalScore = score;
-          console.log(`Processing end of game. Final score: ${currentFinalScore}, Current High Score: ${highScore}`);
+          console.log(`Processing end of game. Song: ${currentSong.title}, Track: ${selectedMidiTrackIndex}, Final score: ${currentFinalScore}, Current High Score for track: ${highScore}`);
           if (highScore === null || currentFinalScore > highScore) {
-              if (!isNewHighScore) { // Check flag to avoid redundant updates if already set
-                  console.log(`New high score detected: ${currentFinalScore}`);
+              if (!isNewHighScore) { 
+                  console.log(`New high score detected for track ${selectedMidiTrackIndex}: ${currentFinalScore}`);
                   setIsNewHighScore(true);
                   setHighScore(currentFinalScore);
-                  localStorage.setItem(`rythmGameHighScore_${boothId}_${currentSong.id}`, currentFinalScore.toString());
-                  console.log(`Saved new high score for ${currentSong.title}: ${currentFinalScore}`);
+                  // Save high score for this specific song and track
+                  localStorage.setItem(`rythmGameHighScore_${boothId}_${currentSong.id}_${selectedMidiTrackIndex}`, currentFinalScore.toString());
+                  console.log(`Saved new high score for ${currentSong.title} - Track ${selectedMidiTrackIndex}: ${currentFinalScore}`);
               }
           } else {
-              setIsNewHighScore(false); // Ensure flag is false if not a new high score
+              setIsNewHighScore(false); 
           }
      }
-  }, [score, highScore, isNewHighScore, boothId, currentSong]); // Dependencies for processing score
+  }, [score, highScore, isNewHighScore, boothId, currentSong, selectedMidiTrackIndex]);
 
   // --- Start/Stop Game Loop Effect (Now after processEndOfGame) ---
   useEffect(() => {
@@ -453,23 +453,30 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
   }, [gameState, gameLoop]); // MODIFIED Dependency: Removed processEndOfGame
 
   const startGame = () => {
-      // Can only start from idle or finished state with a song loaded
-      if (currentSong && (gameState === 'idle' || gameState === 'finished')) {
-           console.log(`[startGame] Current state: ${gameState}, Transport state: ${Tone.Transport.state}. Resetting and setting state to playing...`);
-           // Reset game state for a new playthrough
+      // Can only start if a song and track are selected, and game is idle or finished
+      if (currentSong && selectedMidiTrackIndex !== null && (gameState === 'idle' || gameState === 'finished')) {
+           console.log(`[startGame] Current song: ${currentSong.title}, Track: ${selectedMidiTrackIndex}. Current state: ${gameState}, Transport state: ${Tone.Transport.state}. Resetting and setting state to playing...`);
+           
             setScore(0);
             setCombo(0);
             setMultiplier(1);
-            setGameTime(0);
+            setGameTime(0); 
             setActiveNotes([]); // Clear visual notes from previous run
-            setIsNewHighScore(false);
-            // Important: Reset hit status on the master list of notes
+            setIsNewHighScore(false); // Reset for the new game attempt
+            
+            // Important: Reset hit status on the master list of notes for the selected track
             setNotes(prevNotes => prevNotes.map(n => ({ ...n, hasBeenHit: false, hitResult: null })));
-            // Clear any previous hit feedback indicators
-            setHitFeedback({});
-            // Set state to playing (triggers the useEffect to start Tone.Transport and the game loop)
+            
+            setHitFeedback({}); // Clear any previous hit feedback indicators
+            
             setGameState('playing');
             console.log("[startGame] Set state to playing. Transport should start via useEffect.");
+      } else {
+        console.warn("[startGame] Conditions not met to start game.", { 
+            hasSong: !!currentSong, 
+            trackSelected: selectedMidiTrackIndex !== null,
+            gameState 
+        });
       }
   };
 
@@ -507,6 +514,30 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
         }
    };
 
+  // Helper function to get an emoji/indicator for instrument type
+  const getInstrumentIndicator = (trackInstrument: { name: string, family: string, percussion: boolean }): string => {
+    const family = (trackInstrument.family || '').toLowerCase();
+    const name = (trackInstrument.name || '').toLowerCase();
+
+    if (trackInstrument.percussion || family.includes('drum') || family.includes('kit')) return '🥁'; // Drums
+    if (family.includes('piano')) return '🎹';
+    if (family.includes('organ')) return '🎹';
+    if (family.includes('guitar')) return '🎸';
+    if (family.includes('bass')) return '🎸'; // Often similar icon for bass guitar
+    if (family.includes('synth')) {
+        if (name.includes('pad')) return '☁️'; // Synth Pad
+        if (name.includes('lead')) return '🌟'; // Synth Lead
+        return ' synthesizer'; // Generic Synth
+    }
+    if (family.includes('strings') || family.includes('violin') || family.includes('cello')) return '🎻';
+    if (family.includes('brass') || family.includes('trumpet') || family.includes('trombone') || family.includes('horn')) return '🎺';
+    if (family.includes('reed') || family.includes('pipe') || family.includes('sax') || family.includes('flute') || family.includes('clarinet') || family.includes('oboe')) return '🎷'; // Woodwind/Pipe generic
+    if (family.includes('chromatic percussion') || name.includes('vibraphone') || name.includes('xylophone') || name.includes('marimba') || name.includes('glockenspiel')) return '✨'; // Melodic Percussion
+    if (name.includes('vocal') || name.includes('voice') || name.includes('choir') || name.includes('singer')) return '🎤';
+    
+    return '🎵'; // Generic note for others
+  };
+
   // --- Render Logic ---
   return (
     <div className="rythm-game-overlay">
@@ -533,8 +564,44 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
          {/* --- Loading Indicator --- */} 
          {gameState === 'loading' && <p>Loading song...</p>}
 
-        {/* --- Gameplay Area --- */} 
-        {(gameState === 'playing' || gameState === 'paused' || gameState === 'finished') && gameContainerRef.current && currentSong && (
+        {/* --- Track Selection UI --- */} 
+        {gameState === 'trackSelection' && currentSong && midiDataRef.current && (
+            <div className="track-selection-container">
+                <h3>Select a Track for "{currentSong.title}"</h3>
+                <div className="track-list-scrollable">
+                    {midiDataRef.current.tracks.map((track, index) => {
+                        if (track.notes.length === 0) return null;
+                        const indicator = getInstrumentIndicator(track.instrument);
+                        return (
+                            <button 
+                                key={index} 
+                                onClick={() => selectTrack(index)} 
+                                className="track-select-button"
+                                title={`${track.instrument.name} (${track.instrument.family}) - ${track.notes.length} notes`}
+                            >
+                                <span className="track-indicator">{indicator}</span>
+                                <span className="track-name">{index + 1}. {track.name || 'Unnamed Track'}</span>
+                                <span className="track-notes">({track.notes.length})</span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="game-controls track-selection-controls">
+                    <button onClick={() => { 
+                        setCurrentSong(null); 
+                        setSelectedMidiTrackIndex(null); 
+                        midiDataRef.current = null; 
+                        setNotes([]);
+                        setActiveNotes([]);
+                        setGameState('idle'); 
+                        setHighScore(null);
+                    }}>Change Song</button>
+                </div>
+            </div>
+        )}
+
+        {/* --- Gameplay Area (Only show if playing or paused) --- */} 
+        {(gameState === 'playing' || gameState === 'paused') && gameContainerRef.current && currentSong && (
           <>
             {/* Game Stats */} 
             <div className="game-stats">
@@ -587,16 +654,31 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
           </>
         )}
 
-         {/* --- Start Button (when song loaded and idle/finished) --- */} 
-         {gameState === 'idle' && currentSong && (
+         {/* --- Start Button (when song loaded, track selected, and idle/finished) --- */} 
+         {(gameState === 'idle' || gameState === 'finished') && currentSong && selectedMidiTrackIndex !== null && (
              <div className="game-controls">
-                <button onClick={startGame}>Start "{currentSong.title}"</button>
-                <button onClick={() => { setCurrentSong(null); setGameState('idle'); }}>Change Song</button>
+                <button onClick={startGame}>Start "{currentSong.title}" (Track {selectedMidiTrackIndex + 1})</button>
+                <button onClick={() => { 
+                    setGameState('trackSelection'); 
+                    setSelectedMidiTrackIndex(null); 
+                    setNotes([]); 
+                    setActiveNotes([]);
+                    setHighScore(null); 
+                }}>Change Track</button>
+                <button onClick={() => { 
+                    setCurrentSong(null); 
+                    setSelectedMidiTrackIndex(null); 
+                    midiDataRef.current = null; 
+                    setNotes([]);
+                    setActiveNotes([]);
+                    setGameState('idle'); 
+                    setHighScore(null);
+                }}>Choose Another Song</button>
              </div>
          )}
 
          {/* --- Finished State Display --- */} 
-         {gameState === 'finished' && currentSong && (
+         {gameState === 'finished' && currentSong && selectedMidiTrackIndex !== null && (
              <div className="game-results">
                  <h3>Game Over!</h3>
                  <p>Song: {currentSong.title}</p>
@@ -607,7 +689,22 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
                  {/* Controls after finishing */} 
                  <div className="game-controls">
                     <button onClick={startGame}>Play Again</button>
-                    <button onClick={() => { setCurrentSong(null); setGameState('idle'); }}>Choose Another Song</button>
+                    <button onClick={() => { 
+                        setGameState('trackSelection'); 
+                        setSelectedMidiTrackIndex(null); 
+                        setNotes([]); 
+                        setActiveNotes([]);
+                        setHighScore(null); 
+                    }}>Change Track</button>
+                    <button onClick={() => { 
+                        setCurrentSong(null); 
+                        setSelectedMidiTrackIndex(null); 
+                        midiDataRef.current = null; 
+                        setNotes([]);
+                        setActiveNotes([]);
+                        setGameState('idle'); 
+                        setHighScore(null);
+                    }}>Choose Another Song</button>
                  </div>
              </div>
          )}
