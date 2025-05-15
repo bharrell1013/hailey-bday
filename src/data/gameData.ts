@@ -23,7 +23,7 @@ export const booths = {
     name: "Memory Lane", 
     position: { x: 1500, y: 800 },
     characterId: 'megumi',
-    miniGameType: 'memory', 
+    miniGameType: 'MemoryGame', 
     rewardItemId: 'photoAlbum'
   },
   fortuneTeller: { 
@@ -55,7 +55,7 @@ export const booths = {
     name: "Rhythm Challenge",
     position: { x: 600, y: 1000 },
     characterId: 'megumi',
-    miniGameType: 'rythm',
+    miniGameType: 'RythmGame',
     rewardItemId: 'musicNoteToken'
   }
 };
@@ -230,42 +230,9 @@ export interface Tree {
   height: number; // Should match spriteSheet.height for collision
 }
 
-const TREE_SPRITESHEET_SRC = '/assets/trees.png';
-const TREE_SPRITE_BASE_HEIGHT = 200; // All tree sprites are 200px tall
-const TREE_SPRITE_BASE_WIDTH = 100; // All tree sprites are 100px wide
-
-export const trees: Tree[] = [
-  { id: 'tree1', position: { x: 50, y: 50 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 0, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree2', position: { x: 300, y: 400 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 100, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree3', position: { x: 900, y: 100 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 200, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree4', position: { x: 1300, y: 600 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 300, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree5', position: { x: 150, y: 1000 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 0, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree6', position: { x: 1700, y: 1300 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 100, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree7', position: { x: 1000, y: 1100 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 200, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree8', position: { x: 50, y: 1600 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 300, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree9', position: { x: 1850, y: 50 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 0, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-  { id: 'tree10', position: { x: 1850, y: 1850 }, 
-    spriteSheet: { src: TREE_SPRITESHEET_SRC, x: 100, y: 0, width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT }, 
-    width: TREE_SPRITE_BASE_WIDTH, height: TREE_SPRITE_BASE_HEIGHT },
-];
+export const TREE_SPRITESHEET_SRC = '/assets/trees.png';
+export const TREE_SPRITE_BASE_HEIGHT = 200; // All tree sprites are 200px tall
+export const TREE_SPRITE_BASE_WIDTH = 100; // All tree sprites are 100px wide
 
 // Flower Data
 export interface Flower {
@@ -275,59 +242,32 @@ export interface Flower {
     src: string;
     x: number;
     y: number;
-    width: number;
-    height: number;
+    width: number; // Original sprite segment width
+    height: number; // Original sprite segment height
   };
-  width: number; // Should match spriteSheet.width for rendering
-  height: number; // Should match spriteSheet.height for rendering
+  width: number; // Rendered width
+  height: number; // Rendered height
 }
 
-const FLOWER_SPRITESHEET_SRC = '/assets/flowers.png';
-const FLOWER_SPRITE_WIDTH = 200;    // Width of one flower segment on the spritesheet
-const FLOWER_SPRITE_HEIGHT = 280;   // Height of one flower segment on the spritesheet
-const FLOWER_START_X = 75;          // Original X offset for the first flower's segment
-const FLOWER_START_Y_ROW1 = 60;     // Original Y offset for the first flower's segment
-const FLOWER_HORIZONTAL_GAP = 100;  // Original horizontal gap between start of segments
-const FLOWER_VERTICAL_GAP_BETWEEN_ROWS = 110; // Original vertical gap between rows of segments
+export const FLOWER_SPRITESHEET_SRC = '/assets/flowers.png';
 
-// Recalculate Y positions for rows 2 and 3 based on the above
-const FLOWER_START_Y_ROW2 = FLOWER_START_Y_ROW1 + FLOWER_SPRITE_HEIGHT + FLOWER_VERTICAL_GAP_BETWEEN_ROWS; 
-const FLOWER_START_Y_ROW3 = FLOWER_START_Y_ROW2 + FLOWER_SPRITE_HEIGHT + FLOWER_VERTICAL_GAP_BETWEEN_ROWS; 
+// Define the original, larger dimensions of a single flower graphic on the spritesheet
+// These values should match what they were when flower rendering worked correctly.
+// You might need to adjust these if your spritesheet has different dimensions per flower.
+const ORIGINAL_FLOWER_SPRITE_WIDTH = 200; // Example: Original width of a flower graphic
+const ORIGINAL_FLOWER_SPRITE_HEIGHT = 280; // Example: Original height of a flower graphic
 
-const RENDERED_FLOWER_WIDTH = 48;   // Final desired display width
-const RENDERED_FLOWER_HEIGHT = 48;  // Final desired display height
-
-const flowerSpritePositions = [
-  // Row 1
-  { x: FLOWER_START_X, y: FLOWER_START_Y_ROW1 },
-  { x: FLOWER_START_X + (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW1 },
-  { x: FLOWER_START_X + 2 * (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW1 },
-  { x: FLOWER_START_X + 3 * (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW1 },
-  // Row 2
-  { x: FLOWER_START_X, y: FLOWER_START_Y_ROW2 },
-  { x: FLOWER_START_X + (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW2 },
-  { x: FLOWER_START_X + 2 * (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW2 },
-  { x: FLOWER_START_X + 3 * (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW2 },
-  // Row 3
-  { x: FLOWER_START_X, y: FLOWER_START_Y_ROW3 },
-  { x: FLOWER_START_X + (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW3 },
-  { x: FLOWER_START_X + 2 * (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW3 },
-  { x: FLOWER_START_X + 3 * (FLOWER_SPRITE_WIDTH + FLOWER_HORIZONTAL_GAP), y: FLOWER_START_Y_ROW3 },
-];
-
-export const flowers: Flower[] = [
-  { id: 'flower1', position: { x: 150, y: 120 }, spriteSheet: { ...flowerSpritePositions[0], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower2', position: { x: 160, y: 225 }, spriteSheet: { ...flowerSpritePositions[1], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower3', position: { x: 480, y: 280 }, spriteSheet: { ...flowerSpritePositions[2], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower4', position: { x: 520, y: 340 }, spriteSheet: { ...flowerSpritePositions[3], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower5', position: { x: 880, y: 130 }, spriteSheet: { ...flowerSpritePositions[4], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower6', position: { x: 1350, y: 520 }, spriteSheet: { ...flowerSpritePositions[5], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower7', position: { x: 230, y: 980 }, spriteSheet: { ...flowerSpritePositions[6], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower8', position: { x: 1720, y: 1380 }, spriteSheet: { ...flowerSpritePositions[7], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower9', position: { x: 980, y: 1220 }, spriteSheet: { ...flowerSpritePositions[8], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower10', position: { x: 160, y: 1680 }, spriteSheet: { ...flowerSpritePositions[9], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower11', position: { x: 700, y: 700}, spriteSheet: { ...flowerSpritePositions[10], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
-  { id: 'flower12', position: { x: 1200, y: 900}, spriteSheet: { ...flowerSpritePositions[11], src: FLOWER_SPRITESHEET_SRC, width: FLOWER_SPRITE_WIDTH, height: FLOWER_SPRITE_HEIGHT }, width: RENDERED_FLOWER_WIDTH, height: RENDERED_FLOWER_HEIGHT },
+// Define the different flower sprites within the spritesheet based on their original segment properties
+// Each object defines the x, y (top-left of the large segment) and width, height (of the large segment)
+export const FLOWER_SPRITE_DEFINITIONS = [
+  // These are examples; you need to replace them with the actual coordinates and large dimensions
+  // of your flower sprites from your flowers.png file, similar to how flowerSpritePositions was structured.
+  { name: 'Red Tulip', x: 75, y: 60, width: ORIGINAL_FLOWER_SPRITE_WIDTH, height: ORIGINAL_FLOWER_SPRITE_HEIGHT },
+  { name: 'Yellow Daisy', x: 75 + ORIGINAL_FLOWER_SPRITE_WIDTH + 100, y: 60, width: ORIGINAL_FLOWER_SPRITE_WIDTH, height: ORIGINAL_FLOWER_SPRITE_HEIGHT }, // Assuming 100px horizontal gap
+  { name: 'Bluebell', x: 75 + 2 * (ORIGINAL_FLOWER_SPRITE_WIDTH + 100), y: 60, width: ORIGINAL_FLOWER_SPRITE_WIDTH, height: ORIGINAL_FLOWER_SPRITE_HEIGHT },
+  // Add more flower definitions from your spritesheet, including those on different rows if applicable
+  // Example for a second row (adjust Y offset based on your spritesheet layout):
+  // { name: 'Pink Rose', x: 75, y: 60 + ORIGINAL_FLOWER_SPRITE_HEIGHT + 110, width: ORIGINAL_FLOWER_SPRITE_WIDTH, height: ORIGINAL_FLOWER_SPRITE_HEIGHT }, // Assuming 110px vertical gap
 ];
 
 // Path Segment Data
@@ -414,4 +354,9 @@ export const decorationsData: Decoration[] = [
   { id: 'decor4', position: { x: 850, y: 650 }, type: 'log', width: 40, height: 15 },       // Near booth2
   { id: 'decor5', position: { x: 1480, y: 780 }, type: 'fence_post', width: 10, height: 30 },// Near booth3
   { id: 'decor6', position: { x: 1570, y: 780 }, type: 'fence_post', width: 10, height: 30 },// Near booth3
-]; 
+];
+
+// export const flowers: Flower[] = []; // Remove static flowers array
+
+// Path Data
+// ... existing code ... 

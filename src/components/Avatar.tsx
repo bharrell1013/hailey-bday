@@ -100,7 +100,7 @@ const Avatar: React.FC<AvatarProps> = () => {
     backgroundPosition: getBackgroundPosition(), // Use memoized function
     transform: `scale(${SCALE})`,
     transformOrigin: 'top left',
-    zIndex: 10,
+    zIndex: 5,
     imageRendering: 'pixelated', // Added for sharper pixels
   }), [playerPosition, getBackgroundPosition]);
 

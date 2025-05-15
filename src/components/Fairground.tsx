@@ -9,10 +9,13 @@ import {
   booths, 
   junimoDefinitions,
   characters, 
-  trees, 
-  flowers, 
   pathSegments, 
-  decorationsData as newDecorations 
+  decorationsData as newDecorations,
+  TREE_SPRITESHEET_SRC,
+  TREE_SPRITE_BASE_WIDTH,
+  TREE_SPRITE_BASE_HEIGHT,
+  FLOWER_SPRITESHEET_SRC,
+  FLOWER_SPRITE_DEFINITIONS
 } from '../data/gameData';
 import type { JunimoDefinition, Tree as TreeType, Flower as FlowerType } from '../data/gameData';
 
@@ -84,6 +87,19 @@ type FairgroundProps = {
 // --- Zoom Configuration ---
 const ZOOM_FACTOR = 2;
 
+// --- Constants for new dynamic elements ---
+const NUM_TREES = 50; // Increased number of trees
+const NUM_FLOWERS = 150; // Increased number of flowers
+const FLOWER_RENDER_WIDTH = 24; // Decreased flower size
+const FLOWER_RENDER_HEIGHT = 24; // Decreased flower size
+const TREE_WIDTH = TREE_SPRITE_BASE_WIDTH; 
+const TREE_HEIGHT = TREE_SPRITE_BASE_HEIGHT;
+// --- Constants for Tree Stump Hitbox ---
+const TREE_STUMP_COLLISION_WIDTH = TREE_SPRITE_BASE_WIDTH * 0.5; 
+const TREE_STUMP_COLLISION_HEIGHT = TREE_SPRITE_BASE_HEIGHT * 0.15; // Reduced from 0.20
+
+const SAFE_SPAWN_POSITION = { x: 100, y: 320 }; // Define a safe spawn position
+
 const Fairground: React.FC<FairgroundProps> = () => {
   const {
     setPlayerPosition,
@@ -111,11 +127,25 @@ const Fairground: React.FC<FairgroundProps> = () => {
   }
   const [placedJunimos, setPlacedJunimos] = useState<PlacedJunimo[]>([]);
 
+  // State for dynamically placed Trees
+  interface PlacedTree extends TreeType {
+    // position, width, height, spriteSheet are already in TreeType
+    animationDelay: string; // Added for stable animation
+  }
+  const [placedTrees, setPlacedTrees] = useState<PlacedTree[]>([]);
+
+  // State for dynamically placed Flowers
+  interface PlacedFlower extends FlowerType {
+    // position, width, height, spriteSheet are already in FlowerType
+    animationDelay: string; // Added for stable animation
+  }
+  const [placedFlowers, setPlacedFlowers] = useState<PlacedFlower[]>([]);
+
   const keysPressed = useRef<Set<string>>(new Set());
   const animationFrameId = useRef<number | null>(null);
   
   // --- Constants ---
-  const MOVEMENT_SPEED = 8; // Increased from 5
+  const MOVEMENT_SPEED = 4; // Increased from 5
   const SPRITE_FRAME_WIDTH = 16; // Match Avatar.tsx
   const SPRITE_FRAME_HEIGHT = 25; // Match Avatar.tsx
   const SCALE = 2; // Match Avatar.tsx
@@ -155,14 +185,21 @@ const Fairground: React.FC<FairgroundProps> = () => {
         width: junimo.width, // Use defined width for collision
         height: junimo.height, // Use defined height for collision
       })),
-    // Trees (using updated dimensions from gameData)
-    ...trees.map(tree => ({
-      x: tree.position.x,
-      y: tree.position.y,
-      width: tree.width,
-      height: tree.height,
+    // Trees (now from placedTrees state - using stump hitbox)
+    ...placedTrees.map(tree => ({
+      x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+      y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10, // Moved hitbox up by 10px
+      width: TREE_STUMP_COLLISION_WIDTH,
+      height: TREE_STUMP_COLLISION_HEIGHT,
     })),
-  ], [placedJunimos, junimosFound]); // booths and trees are static and don't need to be in deps
+    // Flowers (now from placedFlowers state) - REMOVED FROM COLLIDABLE OBJECTS
+    // ...placedFlowers.map(flower => ({
+    //   x: flower.position.x,
+    //   y: flower.position.y,
+    //   width: FLOWER_RENDER_WIDTH, // Use render width for collision
+    //   height: FLOWER_RENDER_HEIGHT, // Use render height for collision
+    // })),
+  ], [placedJunimos, junimosFound, placedTrees, placedFlowers]); // booths are static
 
   // Calculate the actual world area being displayed due to zoom
   const displayAreaWidth = viewportSize.width / ZOOM_FACTOR;
@@ -184,21 +221,159 @@ const Fairground: React.FC<FairgroundProps> = () => {
     }
   }, [playerPosition, setCameraPosition, worldSize, displayAreaWidth, displayAreaHeight, cameraPosition.x, cameraPosition.y]); // Added camera pos to deps for the check
 
-  // --- Junimo Placement Logic ---
+  // --- Dynamic Element Placement Logic (Junimos, Trees, Flowers) ---
   useEffect(() => {
     const staticObstacles = [
       ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT })),
-      ...trees.map(t => ({ x: t.position.x, y: t.position.y, width: t.width, height: t.height })),
       ...pathSegments.map(p => ({ ...p.rect })),
       ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height }))
     ];
 
-    const tempPlacedJunimos: PlacedJunimo[] = [];
-    const maxAttempts = 100; // Prevent infinite loops
+    const tempPlacedTrees: PlacedTree[] = [];
+    const tempPlacedFlowers: PlacedFlower[] = [];
+    const tempPlacedJunimos: PlacedJunimo[] = []; // Moved Junimo declaration earlier
+    const maxAttempts = 150;
 
+    // --- Helper to check collision with all existing temp items ---
+    // (This helper is generic, specific loops below are clearer for distinct item types)
+    // const checkCollisionWithTempItems = (rect: { x: number, y: number, width: number, height: number }, items: Array<{position: Position, width: number, height: number}>) => {
+    //   for (const item of items) {
+    //     if (checkCollision(rect, { x: item.position.x, y: item.position.y, width: item.width, height: item.height })) {
+    //       return true;
+    //     }
+    //   }
+    //   return false;
+    // };
+    
+    // 1. Place Trees
+    for (let i = 0; i < NUM_TREES; i++) {
+      let placed = false;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const potentialX = Math.random() * (worldSize.width - TREE_WIDTH);
+        const potentialY = Math.random() * (worldSize.height - TREE_HEIGHT);
+        
+        const treeStumpRect = {
+          x: potentialX + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+          y: potentialY + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+          width: TREE_STUMP_COLLISION_WIDTH,
+          height: TREE_STUMP_COLLISION_HEIGHT
+        };
+        
+        const treeSpriteIndex = i % 4; 
+        const treeSpriteX = treeSpriteIndex * TREE_SPRITE_BASE_WIDTH;
+
+        let collision = false;
+        for (const obs of staticObstacles) {
+          if (checkCollision(treeStumpRect, obs)) { // Check stump against static
+            collision = true;
+            break;
+          }
+        }
+        if (!collision) {
+          for (const placedTree of tempPlacedTrees) {
+            const newTreeFullRect = { x: potentialX, y: potentialY, width: TREE_WIDTH, height: TREE_HEIGHT };
+            const placedTreeFullRect = {
+              x: placedTree.position.x,
+              y: placedTree.position.y,
+              width: placedTree.width, 
+              height: placedTree.height 
+            };
+            if (checkCollision(newTreeFullRect, placedTreeFullRect)) { // Check full sprite against other full sprites for spacing
+              collision = true;
+              break;
+            }
+          }
+        }
+
+        if (!collision) {
+          tempPlacedTrees.push({
+            id: `tree-gen-${i}`,
+            position: { x: potentialX, y: potentialY },
+            spriteSheet: {
+              src: TREE_SPRITESHEET_SRC,
+              x: treeSpriteX,
+              y: 0, 
+              width: TREE_SPRITE_BASE_WIDTH,
+              height: TREE_SPRITE_BASE_HEIGHT,
+            },
+            width: TREE_WIDTH,
+            height: TREE_HEIGHT,
+            animationDelay: `${Math.random() * -2}s`, // Store random delay (0 to -2s)
+          });
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) console.warn(`Could not place tree ${i}`);
+    }
+    // setPlacedTrees(tempPlacedTrees); // Set state after all placements
+    console.log(`Placed ${tempPlacedTrees.length} trees`);
+
+    // 2. Place Flowers
+    for (let i = 0; i < NUM_FLOWERS; i++) {
+      let placed = false;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const potentialX = Math.random() * (worldSize.width - FLOWER_RENDER_WIDTH);
+        const potentialY = Math.random() * (worldSize.height - FLOWER_RENDER_HEIGHT);
+        const flowerRect = { x: potentialX, y: potentialY, width: FLOWER_RENDER_WIDTH, height: FLOWER_RENDER_HEIGHT };
+        
+        if (FLOWER_SPRITE_DEFINITIONS.length === 0) {
+          console.warn("FLOWER_SPRITE_DEFINITIONS is empty. Cannot place flowers.");
+          break; 
+        }
+        const flowerDef = FLOWER_SPRITE_DEFINITIONS[Math.floor(Math.random() * FLOWER_SPRITE_DEFINITIONS.length)];
+
+        let collision = false;
+        for (const obs of staticObstacles) {
+          if (checkCollision(flowerRect, obs)) {
+            collision = true;
+            break;
+          }
+        }
+        if (!collision) { // Check against placed Trees' stumps
+          for (const placedTree of tempPlacedTrees) {
+            const treeStumpCollider = {
+              x: placedTree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+              y: placedTree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+              width: TREE_STUMP_COLLISION_WIDTH,
+              height: TREE_STUMP_COLLISION_HEIGHT
+            };
+            if (checkCollision(flowerRect, treeStumpCollider)) {
+              collision = true;
+              break;
+            }
+          }
+        }
+        // No flower-flower collision as per previous request
+
+        if (!collision) {
+          tempPlacedFlowers.push({
+            id: `flower-gen-${i}`,
+            position: { x: potentialX, y: potentialY },
+            spriteSheet: {
+              src: FLOWER_SPRITESHEET_SRC,
+              x: flowerDef.x, 
+              y: flowerDef.y, 
+              width: flowerDef.width, 
+              height: flowerDef.height, 
+            },
+            width: FLOWER_RENDER_WIDTH, 
+            height: FLOWER_RENDER_HEIGHT, 
+            animationDelay: `${Math.random() * -1.5}s`, // Store random delay (0 to -1.5s)
+          });
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) console.warn(`Could not place flower ${i}`);
+    }
+    // setPlacedFlowers(tempPlacedFlowers); // Set state after all placements
+    console.log(`Placed ${tempPlacedFlowers.length} flowers`);
+    
+    // 3. Place Junimos (Moved to be after trees and flowers are determined)
     junimoDefinitions.forEach(junimoDef => {
       let placed = false;
-      for (let i = 0; i < maxAttempts; i++) {
+      for (let i = 0; i < maxAttempts; i++) { // Loop for attempts, not for junimoDefinitions index
         const potentialX = Math.random() * (worldSize.width - JUNIMO_WIDTH);
         const potentialY = Math.random() * (worldSize.height - JUNIMO_HEIGHT);
         const junimoRect = { x: potentialX, y: potentialY, width: JUNIMO_WIDTH, height: JUNIMO_HEIGHT };
@@ -211,10 +386,40 @@ const Fairground: React.FC<FairgroundProps> = () => {
             break;
           }
         }
+        // Check against already temp placed Trees (stumps)
+        if (!collision) {
+          for (const placedTree of tempPlacedTrees) {
+            const treeStumpCollider = {
+              x: placedTree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+              y: placedTree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+              width: TREE_STUMP_COLLISION_WIDTH,
+              height: TREE_STUMP_COLLISION_HEIGHT
+            };
+            if (checkCollision(junimoRect, treeStumpCollider)) {
+              collision = true;
+              break;
+            }
+          }
+        }
+        // Check against already temp placed Flowers
+        if (!collision) {
+          for (const placedFlower of tempPlacedFlowers) {
+            const flowerCollider = { 
+                x: placedFlower.position.x, 
+                y: placedFlower.position.y, 
+                width: FLOWER_RENDER_WIDTH, // Using render width for check
+                height: FLOWER_RENDER_HEIGHT // Using render height for check
+            };
+            if (checkCollision(junimoRect, flowerCollider)) {
+              collision = true;
+              break;
+            }
+          }
+        }
         // Check against already temp placed Junimos
         if (!collision) {
-          for (const placedJ of tempPlacedJunimos) {
-            if (checkCollision(junimoRect, {x: placedJ.position.x, y: placedJ.position.y, width: placedJ.width, height: placedJ.height})) {
+          for (const placedJunimo of tempPlacedJunimos) { // Check against other junimos in the temp array
+            if (checkCollision(junimoRect, {x: placedJunimo.position.x, y: placedJunimo.position.y, width: placedJunimo.width, height: placedJunimo.height})) {
               collision = true;
               break;
             }
@@ -229,17 +434,52 @@ const Fairground: React.FC<FairgroundProps> = () => {
             height: JUNIMO_HEIGHT,
           });
           placed = true;
-          break;
+          break; // Break from attempts for this junimoDef
         }
       }
-      if (!placed) {
-        console.warn(`Could not place junimo ${junimoDef.id} without collision after ${maxAttempts} attempts.`);
-        // Optionally, place it at a default fallback position or don't place it
-      }
+      if (!placed) console.warn(`Could not place junimo ${junimoDef.id}`);
     });
+    // setPlacedJunimos(tempPlacedJunimos); // Set state after all placements
+
+    // Set all states once after all temporary arrays are populated
+    setPlacedTrees(tempPlacedTrees);
+    setPlacedFlowers(tempPlacedFlowers);
     setPlacedJunimos(tempPlacedJunimos);
+
+    // Check initial player position after all elements are conceptually placed
+    const finalCollidableObjectsForSpawnCheck = [ // Rebuild a temporary collidable list for spawn check
+      ...Object.values(booths).map(booth => ({
+        x: booth.position.x, y: booth.position.y, width: BOOTH_WIDTH, height: BOOTH_HEIGHT,
+      })),
+      ...Object.values(booths).map(booth => ({
+        x: booth.position.x + 7, y: booth.position.y - 80, width: NPC_WIDTH, height: NPC_HEIGHT,
+      })),
+      ...tempPlacedJunimos // Use temp arrays as state won't be updated yet
+        .filter(junimo => !junimosFound.includes(junimo.id)) // Though junimosFound will be empty initially
+        .map(junimo => ({ x: junimo.position.x, y: junimo.position.y, width: junimo.width, height: junimo.height })),
+      ...tempPlacedTrees.map(tree => ({
+        x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+        y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+        width: TREE_STUMP_COLLISION_WIDTH, height: TREE_STUMP_COLLISION_HEIGHT,
+      })),
+      // Flowers are not collidable by player, so not needed for spawn check against player
+    ];
+
+    const initialPlayerRect = { x: playerPosition.x, y: playerPosition.y, width: AVATAR_WIDTH, height: AVATAR_HEIGHT };
+    let spawnCollision = false;
+    for (const obj of finalCollidableObjectsForSpawnCheck) { 
+      if (checkCollision(initialPlayerRect, obj)) {
+        spawnCollision = true;
+        break;
+      }
+    }
+    if (spawnCollision) {
+      console.warn("Initial player position collides with an object. Moving to safe spawn.");
+      setPlayerPosition(SAFE_SPAWN_POSITION);
+    }
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [worldSize.width, worldSize.height]); // Only run once on mount, worldSize changes
+  }, [worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, setPlayerPosition, junimosFound]); // junimosFound added as it's used in spawn check logic (though minor here)
 
   // --- Collision Detection Helper ---
   const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
@@ -545,7 +785,13 @@ const Fairground: React.FC<FairgroundProps> = () => {
   }, [pathSegments]); // Dependencies for useMemo - texture arrays are now stable module-level constants
   
   // Create tree elements from game data
-  const treeElements = useMemo(() => trees.map((tree: TreeType) => {
+  const treeElements = useMemo(() => placedTrees.map((tree: PlacedTree) => { 
+    const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
+    const treeStumpTopY = tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10;
+    
+    // If player's feet are above or at the tree's stump top, player is behind it, so tree is in front.
+    const dynamicZIndex = playerFeetY <= treeStumpTopY ? 6 : 4; 
+
     return (
       <div
         key={tree.id}
@@ -558,17 +804,18 @@ const Fairground: React.FC<FairgroundProps> = () => {
           backgroundImage: `url('${tree.spriteSheet.src}')`,
           backgroundPosition: `-${tree.spriteSheet.x}px -${tree.spriteSheet.y}px`,
           backgroundRepeat: 'no-repeat',
-          zIndex: 3, 
+          zIndex: dynamicZIndex, // Dynamic zIndex
+          animation: `treeSway 3s ease-in-out infinite alternate ${tree.animationDelay}`, 
         }}
       />
     );
-  }), [trees]);
+  }), [placedTrees, playerPosition.y, AVATAR_HEIGHT]); // Added playerPosition.y and AVATAR_HEIGHT to dependencies
 
   // Create flower elements
-  const flowerElements = useMemo(() => flowers.map((flower: FlowerType) => { 
+  const flowerElements = useMemo(() => placedFlowers.map((flower: PlacedFlower) => { 
     // Calculate scaling factors based on desired render size vs. original sprite segment size
-    const scaleFactorX = flower.width / flower.spriteSheet.width; // e.g., 48 / 200
-    const scaleFactorY = flower.height / flower.spriteSheet.height; // e.g., 48 / 250
+    const scaleFactorX = flower.width / flower.spriteSheet.width; 
+    const scaleFactorY = flower.height / flower.spriteSheet.height;
 
     return (
       <div // Outer viewport div
@@ -577,11 +824,11 @@ const Fairground: React.FC<FairgroundProps> = () => {
           position: 'absolute',
           top: `${flower.position.y}px`,
           left: `${flower.position.x}px`,
-          width: `${flower.width}px`, // Desired rendered width (e.g., 48px)
-          height: `${flower.height}px`,// Desired rendered height (e.g., 48px)
+          width: `${flower.width}px`, // Desired rendered width (e.g., 24px)
+          height: `${flower.height}px`,// Desired rendered height (e.g., 24px)
           overflow: 'hidden',      // Essential for clipping
           zIndex: 2,
-          // border: '1px solid orange', // Debug border for the viewport - REMOVED
+          animation: `flowerSway 2.5s ease-in-out infinite alternate ${flower.animationDelay}`, // Add flower sway
         }}
       >
         <div // Inner div for displaying and scaling the sprite
@@ -594,12 +841,11 @@ const Fairground: React.FC<FairgroundProps> = () => {
             transformOrigin: 'top left',
             transform: `scale(${scaleFactorX}, ${scaleFactorY})`,
             imageRendering: 'pixelated', // For crisp scaling
-            // border: '1px solid lime', // Temporary debug border for inner scaled div
           }}
         />
       </div>
     );
-  }), [flowers]);
+  }), [placedFlowers]); // Use placedFlowers
 
   // Create new decoration elements
   const newDecorationElements = useMemo(() => newDecorations.map((decor) => {
@@ -640,7 +886,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       console.log(`No mini-game configured for booth: ${booth.name}`);
     }
     setCurrentGameBoothId(boothId);
-  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setCurrentGameBoothId]); // booths is stable
+  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setCurrentGameBoothId]);
 
   const handleCloseMiniGame = useCallback(() => {
     setIsMemoryGameOpen(false);
@@ -673,7 +919,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         fontSize: '11px', // Slightly larger text
         boxShadow: '0 5px 10px rgba(0,0,0,0.4)', // Enhanced shadow
         cursor: 'pointer',
-        zIndex: 5, // Ensure booths are above paths and some decorations
+        zIndex: 7, // Increased zIndex for booths
       }}
     >
       {booth.name}
@@ -681,19 +927,31 @@ const Fairground: React.FC<FairgroundProps> = () => {
   )), [booths, handleOpenMiniGame]);
 
   // Create NPC elements from the game data
-  const npcElements = useMemo(() => Object.values(booths).map((booth) => (
-    <NPC 
-      key={`npc-${booth.id}`}
-      characterId={booth.characterId}
-      position={{
-        x: booth.position.x,
-        y: booth.position.y - 80, // Position NPC above the booth
-      }}
-      onInteract={() => {
-        console.log(`NPC ${characters[booth.characterId]?.name} says: "..."`);
-      }}
-    />
-  )), [booths]); // characters is stable from gameData
+  const npcElements = useMemo(() => Object.values(booths).map((booth) => {
+    const npcData = characters[booth.characterId];
+    if (!npcData) return null; 
+
+    const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
+    const npcBaseY = (booth.position.y - 80) + NPC_HEIGHT; 
+    
+    // If player's feet are above or at the NPC's base, player is behind it, so NPC is in front.
+    const dynamicZIndex = playerFeetY <= npcBaseY ? 6 : 4;
+
+    return (
+      <NPC 
+        key={`npc-${booth.id}`}
+        characterId={booth.characterId}
+        position={{
+          x: booth.position.x,
+          y: booth.position.y - 80, 
+        }}
+        styleProps={{ zIndex: dynamicZIndex }} // Pass zIndex as a prop to NPC
+        onInteract={() => {
+          console.log(`NPC ${characters[booth.characterId]?.name} says: "..."`);
+        }}
+      />
+    );
+  }), [booths, playerPosition.y, AVATAR_HEIGHT]); // Added playerPosition.y and AVATAR_HEIGHT to dependencies
 
   // Create Junimo elements from placedJunimos state
   const junimoElements = useMemo(() => placedJunimos
@@ -808,7 +1066,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         {/* Flowers */}
         {flowerElements}
 
-        {/* New Decorations */}
+        {/* New Decorations - Rendered before flowers */}
         {newDecorationElements}
 
         {/* Booths */}
@@ -890,6 +1148,16 @@ const Fairground: React.FC<FairgroundProps> = () => {
           @keyframes pulse {
             from { transform: translateX(-50%) scale(0.8); }
             to { transform: translateX(-50%) scale(1.2); }
+          }
+
+          @keyframes treeSway { /* Added tree sway animation */
+            from { transform: rotate(-1deg) translateX(-1px); }
+            to { transform: rotate(1deg) translateX(1px); }
+          }
+
+          @keyframes flowerSway { /* Added flower sway animation */
+            from { transform: rotate(-2deg); }
+            to { transform: rotate(2deg); }
           }
         `}
       </style>

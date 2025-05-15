@@ -7,12 +7,13 @@ type NPCProps = {
   characterId: string;
   position: { x: number; y: number };
   onInteract?: () => void;
+  styleProps?: React.CSSProperties;
 };
 
 // Distance at which player can interact with NPC
 const INTERACTION_DISTANCE = 80;
 
-const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract }) => {
+const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps }) => {
   const { playerPosition } = useGame();
   const { showDialogue } = useDialogue();
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -128,7 +129,8 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract }) => {
           backgroundImage: `url(${spriteImage})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
-        } : {})
+        } : {}),
+        ...styleProps,
       }}
     >
       {/* Fallback NPC representation when sprite is not available */}
