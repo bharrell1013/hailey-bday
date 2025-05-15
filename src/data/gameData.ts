@@ -30,7 +30,7 @@ export const booths = {
     id: 'fortuneTeller',
     name: "Fortune Teller", 
     position: { x: 1200, y: 400 },
-    characterId: 'bakugo', // Using same character temporarily
+    characterId: 'mimikyu', // Using same character temporarily
     miniGameType: 'fortune', 
     rewardItemId: null
   },
@@ -57,7 +57,7 @@ export const booths = {
     characterId: 'megumi',
     miniGameType: 'RythmGame',
     rewardItemId: 'musicNoteToken'
-  }
+  },
 };
 
 // Character data
@@ -133,6 +133,18 @@ export const characters: Record<string, Character> = {
       gameWin: ["Tch. Don't get it twisted."],
       gameLoss: ["Clean this mess up."],
       fortunes: ["Your future is... clean."]
+    }
+  },
+  mimikyu: {
+    id: 'mimikyu',
+    name: 'Mimikyu',
+    spriteFile: 'char4.png',
+    portraitFile: 'char4.png',
+    dialogues: {
+      greeting: ["...?"],
+      gameWin: ["...!"],
+      gameLoss: ["..."],
+      fortunes: ["...your... future... is... hidden..."]
     }
   },
   // You can add more characters following the same structure
