@@ -4,6 +4,7 @@ import NPC from './NPC';
 import DialogueBox from './DialogueBox';
 import MemoryGame from './MemoryGame';
 import RythmGame from './RythmGame';
+import WhackABfGame from './WhackABfGame';
 import { useGame, Direction, Position } from '../contexts/GameContext';
 import { 
   booths, 
@@ -117,6 +118,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
   
   const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
   const [isRythmGameOpen, setIsRythmGameOpen] = useState(false);
+  const [isWhackABfGameOpen, setIsWhackABfGameOpen] = useState(false);
   const [currentGameBoothId, setCurrentGameBoothId] = useState<string | null>(null);
 
   // State for dynamically placed Junimos
@@ -592,7 +594,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // --- Add check: Ignore movement if a game modal is open ---
-      if (isMemoryGameOpen || isRythmGameOpen) {
+      if (isMemoryGameOpen || isRythmGameOpen || isWhackABfGameOpen) {
         return;
       }
       // --- End check ---
@@ -622,7 +624,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
 
     const handleKeyUp = (e: KeyboardEvent) => {
       // --- Add check: Ignore movement if a game modal is open ---
-      if (isMemoryGameOpen || isRythmGameOpen) {
+      if (isMemoryGameOpen || isRythmGameOpen || isWhackABfGameOpen) {
         return;
       }
       // --- End check ---
@@ -673,7 +675,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       // Avoid setting state in cleanup if component might unmount rapidly
       // setIsMoving(false); 
     };
-  }, [setDirection, setIsMoving, movePlayer, isMemoryGameOpen, isRythmGameOpen]); // Add game open states to dependencies
+  }, [setDirection, setIsMoving, movePlayer, isMemoryGameOpen, isRythmGameOpen, isWhackABfGameOpen]); // Add game open states to dependencies
 
   // Style for the fairground area (viewport)
   const fairgroundStyle: React.CSSProperties = {
@@ -882,17 +884,20 @@ const Fairground: React.FC<FairgroundProps> = () => {
       setIsMemoryGameOpen(true);
     } else if (booth.miniGameType === 'RythmGame') {
       setIsRythmGameOpen(true);
+    } else if (booth.miniGameType === 'whackABF') {
+      setIsWhackABfGameOpen(true);
     } else {
       console.log(`No mini-game configured for booth: ${booth.name}`);
     }
     setCurrentGameBoothId(boothId);
-  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setCurrentGameBoothId]);
+  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setCurrentGameBoothId]);
 
   const handleCloseMiniGame = useCallback(() => {
     setIsMemoryGameOpen(false);
     setIsRythmGameOpen(false);
+    setIsWhackABfGameOpen(false);
     setCurrentGameBoothId(null);
-  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setCurrentGameBoothId]);
+  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setCurrentGameBoothId]);
 
   // Create booth elements from the game data
   const boothElements = useMemo(() => Object.values(booths).map((booth) => (
@@ -1118,6 +1123,14 @@ const Fairground: React.FC<FairgroundProps> = () => {
       {/* Rythm Game Modal */}
       {isRythmGameOpen && currentGameBoothId && (
         <RythmGame 
+          boothId={currentGameBoothId} 
+          onClose={handleCloseMiniGame} 
+        />
+      )}
+      
+      {/* WhackABf Game Modal */}
+      {isWhackABfGameOpen && currentGameBoothId && (
+        <WhackABfGame 
           boothId={currentGameBoothId} 
           onClose={handleCloseMiniGame} 
         />

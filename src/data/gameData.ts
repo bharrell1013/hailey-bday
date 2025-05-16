@@ -36,11 +36,11 @@ export const booths = {
   },
   secretBooth: {
     id: 'secretBooth',
-    name: "Secret Surprise",
+    name: "Whack a BF",
     position: { x: 1800, y: 1600 },
-    characterId: 'levi', // Using same character temporarily
-    miniGameType: 'surprise',
-    rewardItemId: 'specialGift'
+    characterId: 'levi',
+    miniGameType: 'whackABF',
+    rewardItemId: 'bfPlushie'
   },
   starGazer: {
     id: 'starGazer',
@@ -188,6 +188,12 @@ export const items = {
     name: "Perfect Pitch Token",
     icon: 'music_icon.png',
     description: "A token earned by keeping perfect rhythm!"
+  },
+  bfPlushie: { 
+    itemId: 'bfPlushie', 
+    name: "Cuddly BF Plushie", 
+    icon: 'bf_plushie_icon.png',
+    description: "A surprisingly cuddly plushie won from a game of Whack a BF!"
   }
 };
 
