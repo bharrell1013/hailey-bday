@@ -101,6 +101,13 @@ const TREE_STUMP_COLLISION_HEIGHT = TREE_SPRITE_BASE_HEIGHT * 0.15; // Reduced f
 
 const SAFE_SPAWN_POSITION = { x: 100, y: 320 }; // Define a safe spawn position
 
+// Define Town Square boundaries and Me NPC ID at component scope
+const TS_X = 800; // Matching TOWN_SQUARE_X from gameData.ts
+const TS_Y = 850; // UPDATED from 1800, Matching TOWN_SQUARE_Y from gameData.ts
+const TS_WIDTH = 400; // Matching TOWN_SQUARE_WIDTH from gameData.ts
+const TS_HEIGHT = 300; // Matching TOWN_SQUARE_HEIGHT from gameData.ts
+const ME_NPC_ID = 'me_npc'; // ID for your NPC
+
 const Fairground: React.FC<FairgroundProps> = () => {
   const {
     setPlayerPosition,
@@ -113,13 +120,20 @@ const Fairground: React.FC<FairgroundProps> = () => {
     setDirection,
     setIsMoving,
     isMoving,
-    playerPosition // Needed for minimap/debug
+    playerPosition, // Needed for minimap/debug
+    townSquareUnlocked, // Added from GameContext
+    finalSceneActive, // Added from GameContext
+    setFinalSceneActive, // Added from GameContext, will be used soon
+    completeAllObjectives // Added for dev button
   } = useGame();
   
   const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
   const [isRythmGameOpen, setIsRythmGameOpen] = useState(false);
   const [isWhackABfGameOpen, setIsWhackABfGameOpen] = useState(false);
   const [currentGameBoothId, setCurrentGameBoothId] = useState<string | null>(null);
+  const [junimoFeedback, setJunimoFeedback] = useState<{ id: string; image: string; name: string; position: Position } | null>(null); // Added state for Junimo collection feedback
+  const [showTownSquarePrompt, setShowTownSquarePrompt] = useState(false); // For the prompt modal
+  const [townSquarePromptShown, setTownSquarePromptShown] = useState(false); // To ensure prompt shows once
 
   // State for dynamically placed Junimos
   interface PlacedJunimo extends JunimoDefinition {
@@ -223,50 +237,35 @@ const Fairground: React.FC<FairgroundProps> = () => {
     }
   }, [playerPosition, setCameraPosition, worldSize, displayAreaWidth, displayAreaHeight, cameraPosition.x, cameraPosition.y]); // Added camera pos to deps for the check
 
-  // --- Dynamic Element Placement Logic (Junimos, Trees, Flowers) ---
+  // --- Dynamic Element Placement Logic --- 
+
+  // useEffect for Trees
   useEffect(() => {
+    console.log("Placing trees...");
     const staticObstacles = [
       ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT })),
       ...pathSegments.map(p => ({ ...p.rect })),
       ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height }))
     ];
-
     const tempPlacedTrees: PlacedTree[] = [];
-    const tempPlacedFlowers: PlacedFlower[] = [];
-    const tempPlacedJunimos: PlacedJunimo[] = []; // Moved Junimo declaration earlier
     const maxAttempts = 150;
 
-    // --- Helper to check collision with all existing temp items ---
-    // (This helper is generic, specific loops below are clearer for distinct item types)
-    // const checkCollisionWithTempItems = (rect: { x: number, y: number, width: number, height: number }, items: Array<{position: Position, width: number, height: number}>) => {
-    //   for (const item of items) {
-    //     if (checkCollision(rect, { x: item.position.x, y: item.position.y, width: item.width, height: item.height })) {
-    //       return true;
-    //     }
-    //   }
-    //   return false;
-    // };
-    
-    // 1. Place Trees
     for (let i = 0; i < NUM_TREES; i++) {
       let placed = false;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const potentialX = Math.random() * (worldSize.width - TREE_WIDTH);
         const potentialY = Math.random() * (worldSize.height - TREE_HEIGHT);
-        
         const treeStumpRect = {
           x: potentialX + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
           y: potentialY + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
           width: TREE_STUMP_COLLISION_WIDTH,
           height: TREE_STUMP_COLLISION_HEIGHT
         };
-        
-        const treeSpriteIndex = i % 4; 
+        const treeSpriteIndex = i % 4;
         const treeSpriteX = treeSpriteIndex * TREE_SPRITE_BASE_WIDTH;
-
         let collision = false;
         for (const obs of staticObstacles) {
-          if (checkCollision(treeStumpRect, obs)) { // Check stump against static
+          if (checkCollision(treeStumpRect, obs)) {
             collision = true;
             break;
           }
@@ -277,16 +276,15 @@ const Fairground: React.FC<FairgroundProps> = () => {
             const placedTreeFullRect = {
               x: placedTree.position.x,
               y: placedTree.position.y,
-              width: placedTree.width, 
-              height: placedTree.height 
+              width: placedTree.width,
+              height: placedTree.height
             };
-            if (checkCollision(newTreeFullRect, placedTreeFullRect)) { // Check full sprite against other full sprites for spacing
+            if (checkCollision(newTreeFullRect, placedTreeFullRect)) {
               collision = true;
               break;
             }
           }
         }
-
         if (!collision) {
           tempPlacedTrees.push({
             id: `tree-gen-${i}`,
@@ -294,13 +292,13 @@ const Fairground: React.FC<FairgroundProps> = () => {
             spriteSheet: {
               src: TREE_SPRITESHEET_SRC,
               x: treeSpriteX,
-              y: 0, 
+              y: 0,
               width: TREE_SPRITE_BASE_WIDTH,
               height: TREE_SPRITE_BASE_HEIGHT,
             },
             width: TREE_WIDTH,
             height: TREE_HEIGHT,
-            animationDelay: `${Math.random() * -2}s`, // Store random delay (0 to -2s)
+            animationDelay: `${Math.random() * -2}s`,
           });
           placed = true;
           break;
@@ -308,23 +306,37 @@ const Fairground: React.FC<FairgroundProps> = () => {
       }
       if (!placed) console.warn(`Could not place tree ${i}`);
     }
-    // setPlacedTrees(tempPlacedTrees); // Set state after all placements
+    setPlacedTrees(tempPlacedTrees);
     console.log(`Placed ${tempPlacedTrees.length} trees`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldSize.width, worldSize.height]); // Only depends on world size
 
-    // 2. Place Flowers
+  // useEffect for Flowers
+  useEffect(() => {
+    console.log("Placing flowers...");
+    const staticObstacles = [
+      ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT })),
+      ...pathSegments.map(p => ({ ...p.rect })),
+      ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height }))
+    ];
+    const tempPlacedFlowers: PlacedFlower[] = [];
+    const maxAttempts = 150;
+
+    // Need placedTrees to check collision against, ensure it runs after trees are placed or get it from state
+    // For simplicity, this effect will run after the tree effect if worldSize hasn't changed.
+    // If worldSize changes, both re-run, which is acceptable.
+
     for (let i = 0; i < NUM_FLOWERS; i++) {
       let placed = false;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const potentialX = Math.random() * (worldSize.width - FLOWER_RENDER_WIDTH);
         const potentialY = Math.random() * (worldSize.height - FLOWER_RENDER_HEIGHT);
         const flowerRect = { x: potentialX, y: potentialY, width: FLOWER_RENDER_WIDTH, height: FLOWER_RENDER_HEIGHT };
-        
         if (FLOWER_SPRITE_DEFINITIONS.length === 0) {
           console.warn("FLOWER_SPRITE_DEFINITIONS is empty. Cannot place flowers.");
-          break; 
+          break;
         }
         const flowerDef = FLOWER_SPRITE_DEFINITIONS[Math.floor(Math.random() * FLOWER_SPRITE_DEFINITIONS.length)];
-
         let collision = false;
         for (const obs of staticObstacles) {
           if (checkCollision(flowerRect, obs)) {
@@ -332,11 +344,11 @@ const Fairground: React.FC<FairgroundProps> = () => {
             break;
           }
         }
-        if (!collision) { // Check against placed Trees' stumps
-          for (const placedTree of tempPlacedTrees) {
+        if (!collision) {
+          for (const tree of placedTrees) { // Check against placedTrees state
             const treeStumpCollider = {
-              x: placedTree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
-              y: placedTree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+              x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+              y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
               width: TREE_STUMP_COLLISION_WIDTH,
               height: TREE_STUMP_COLLISION_HEIGHT
             };
@@ -346,22 +358,20 @@ const Fairground: React.FC<FairgroundProps> = () => {
             }
           }
         }
-        // No flower-flower collision as per previous request
-
         if (!collision) {
           tempPlacedFlowers.push({
             id: `flower-gen-${i}`,
             position: { x: potentialX, y: potentialY },
             spriteSheet: {
               src: FLOWER_SPRITESHEET_SRC,
-              x: flowerDef.x, 
-              y: flowerDef.y, 
-              width: flowerDef.width, 
-              height: flowerDef.height, 
+              x: flowerDef.x,
+              y: flowerDef.y,
+              width: flowerDef.width,
+              height: flowerDef.height,
             },
-            width: FLOWER_RENDER_WIDTH, 
-            height: FLOWER_RENDER_HEIGHT, 
-            animationDelay: `${Math.random() * -1.5}s`, // Store random delay (0 to -1.5s)
+            width: FLOWER_RENDER_WIDTH,
+            height: FLOWER_RENDER_HEIGHT,
+            animationDelay: `${Math.random() * -1.5}s`,
           });
           placed = true;
           break;
@@ -369,31 +379,40 @@ const Fairground: React.FC<FairgroundProps> = () => {
       }
       if (!placed) console.warn(`Could not place flower ${i}`);
     }
-    // setPlacedFlowers(tempPlacedFlowers); // Set state after all placements
+    setPlacedFlowers(tempPlacedFlowers);
     console.log(`Placed ${tempPlacedFlowers.length} flowers`);
-    
-    // 3. Place Junimos (Moved to be after trees and flowers are determined)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldSize.width, worldSize.height, placedTrees]); // Depends on world size and placedTrees
+
+  // useEffect for Junimos
+  useEffect(() => {
+    console.log("Placing Junimos...");
+    const staticObstacles = [
+      ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT })),
+      ...pathSegments.map(p => ({ ...p.rect })),
+      ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height }))
+    ];
+    const tempPlacedJunimos: PlacedJunimo[] = [];
+    const maxAttempts = 150;
+
     junimoDefinitions.forEach(junimoDef => {
       let placed = false;
-      for (let i = 0; i < maxAttempts; i++) { // Loop for attempts, not for junimoDefinitions index
+      for (let i = 0; i < maxAttempts; i++) {
         const potentialX = Math.random() * (worldSize.width - JUNIMO_WIDTH);
         const potentialY = Math.random() * (worldSize.height - JUNIMO_HEIGHT);
         const junimoRect = { x: potentialX, y: potentialY, width: JUNIMO_WIDTH, height: JUNIMO_HEIGHT };
-
         let collision = false;
-        // Check against static obstacles
         for (const obs of staticObstacles) {
           if (checkCollision(junimoRect, obs)) {
             collision = true;
             break;
           }
         }
-        // Check against already temp placed Trees (stumps)
         if (!collision) {
-          for (const placedTree of tempPlacedTrees) {
+          for (const tree of placedTrees) { // Check against placedTrees state
             const treeStumpCollider = {
-              x: placedTree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
-              y: placedTree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+              x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+              y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
               width: TREE_STUMP_COLLISION_WIDTH,
               height: TREE_STUMP_COLLISION_HEIGHT
             };
@@ -403,14 +422,13 @@ const Fairground: React.FC<FairgroundProps> = () => {
             }
           }
         }
-        // Check against already temp placed Flowers
         if (!collision) {
-          for (const placedFlower of tempPlacedFlowers) {
-            const flowerCollider = { 
-                x: placedFlower.position.x, 
-                y: placedFlower.position.y, 
-                width: FLOWER_RENDER_WIDTH, // Using render width for check
-                height: FLOWER_RENDER_HEIGHT // Using render height for check
+          for (const flower of placedFlowers) { // Check against placedFlowers state
+            const flowerCollider = {
+              x: flower.position.x,
+              y: flower.position.y,
+              width: FLOWER_RENDER_WIDTH,
+              height: FLOWER_RENDER_HEIGHT
             };
             if (checkCollision(junimoRect, flowerCollider)) {
               collision = true;
@@ -418,16 +436,14 @@ const Fairground: React.FC<FairgroundProps> = () => {
             }
           }
         }
-        // Check against already temp placed Junimos
         if (!collision) {
-          for (const placedJunimo of tempPlacedJunimos) { // Check against other junimos in the temp array
-            if (checkCollision(junimoRect, {x: placedJunimo.position.x, y: placedJunimo.position.y, width: placedJunimo.width, height: placedJunimo.height})) {
+          for (const placedJunimo of tempPlacedJunimos) {
+            if (checkCollision(junimoRect, { x: placedJunimo.position.x, y: placedJunimo.position.y, width: placedJunimo.width, height: placedJunimo.height })) {
               collision = true;
               break;
             }
           }
         }
-
         if (!collision) {
           tempPlacedJunimos.push({
             ...junimoDef,
@@ -436,40 +452,43 @@ const Fairground: React.FC<FairgroundProps> = () => {
             height: JUNIMO_HEIGHT,
           });
           placed = true;
-          break; // Break from attempts for this junimoDef
+          break;
         }
       }
       if (!placed) console.warn(`Could not place junimo ${junimoDef.id}`);
     });
-    // setPlacedJunimos(tempPlacedJunimos); // Set state after all placements
-
-    // Set all states once after all temporary arrays are populated
-    setPlacedTrees(tempPlacedTrees);
-    setPlacedFlowers(tempPlacedFlowers);
     setPlacedJunimos(tempPlacedJunimos);
+    console.log(`Placed ${tempPlacedJunimos.length} Junimos`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldSize.width, worldSize.height, placedTrees, placedFlowers]); // Depends on world size, trees, and flowers
+  
+  // useEffect for Player Spawn Collision Check
+  useEffect(() => {
+    // This effect should run after trees and junimos have been placed.
+    // Ensure placedJunimos and placedTrees are populated before this runs.
+    if (placedTrees.length === 0 && placedJunimos.length === 0) return; // Don't run if elements aren't placed yet
 
-    // Check initial player position after all elements are conceptually placed
-    const finalCollidableObjectsForSpawnCheck = [ // Rebuild a temporary collidable list for spawn check
+    console.log("Checking player spawn collision...");
+    const finalCollidableObjectsForSpawnCheck = [
       ...Object.values(booths).map(booth => ({
         x: booth.position.x, y: booth.position.y, width: BOOTH_WIDTH, height: BOOTH_HEIGHT,
       })),
       ...Object.values(booths).map(booth => ({
         x: booth.position.x + 7, y: booth.position.y - 80, width: NPC_WIDTH, height: NPC_HEIGHT,
       })),
-      ...tempPlacedJunimos // Use temp arrays as state won't be updated yet
-        .filter(junimo => !junimosFound.includes(junimo.id)) // Though junimosFound will be empty initially
+      ...placedJunimos
+        .filter(junimo => !junimosFound.includes(junimo.id))
         .map(junimo => ({ x: junimo.position.x, y: junimo.position.y, width: junimo.width, height: junimo.height })),
-      ...tempPlacedTrees.map(tree => ({
+      ...placedTrees.map(tree => ({
         x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
         y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
         width: TREE_STUMP_COLLISION_WIDTH, height: TREE_STUMP_COLLISION_HEIGHT,
       })),
-      // Flowers are not collidable by player, so not needed for spawn check against player
     ];
 
     const initialPlayerRect = { x: playerPosition.x, y: playerPosition.y, width: AVATAR_WIDTH, height: AVATAR_HEIGHT };
     let spawnCollision = false;
-    for (const obj of finalCollidableObjectsForSpawnCheck) { 
+    for (const obj of finalCollidableObjectsForSpawnCheck) {
       if (checkCollision(initialPlayerRect, obj)) {
         spawnCollision = true;
         break;
@@ -479,9 +498,33 @@ const Fairground: React.FC<FairgroundProps> = () => {
       console.warn("Initial player position collides with an object. Moving to safe spawn.");
       setPlayerPosition(SAFE_SPAWN_POSITION);
     }
-
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, setPlayerPosition, junimosFound]); // junimosFound added as it's used in spawn check logic (though minor here)
+  }, [placedTrees, placedJunimos, playerPosition.x, playerPosition.y, junimosFound]); // Rerun if player position changes (e.g. from initial load) or found junimos (less critical here but keeps it consistent)
+
+  // Effect to show Town Square prompt once when unlocked
+  useEffect(() => {
+    if (townSquareUnlocked && !townSquarePromptShown) {
+      setShowTownSquarePrompt(true);
+      setTownSquarePromptShown(true);
+      console.log("Town Square unlocked, showing prompt.");
+    }
+  }, [townSquareUnlocked, townSquarePromptShown]);
+
+  // Effect to activate final scene when player enters Town Square
+  useEffect(() => {
+    if (townSquareUnlocked && !finalSceneActive) {
+      const playerInTownSquare =
+        playerPosition.x >= TS_X &&
+        playerPosition.x <= TS_X + TS_WIDTH &&
+        playerPosition.y >= TS_Y &&
+        playerPosition.y <= TS_Y + TS_HEIGHT;
+
+      if (playerInTownSquare) {
+        setFinalSceneActive(true);
+        console.log("Player entered Town Square, final scene activated!");
+      }
+    }
+  }, [playerPosition, townSquareUnlocked, finalSceneActive, setFinalSceneActive, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT]);
 
   // --- Collision Detection Helper ---
   const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
@@ -735,8 +778,21 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // ];
 
   // Handle Junimo click
-  const handleJunimoClick = useCallback((junimoId: string) => {
-    addFoundJunimo(junimoId);
+  const handleJunimoClick = useCallback((junimoId: string, junimoPosition: Position) => {
+    // Find the Junimo definition to get its image for the feedback
+    const definition = junimoDefinitions.find(j => j.id === junimoId);
+    if (definition) {
+      setJunimoFeedback({ 
+        id: junimoId, 
+        image: definition.image, 
+        name: `Junimo ${junimoId.replace('junimo', '')} found!`, // Simple name for feedback
+        position: junimoPosition // Store position for animation placement
+      });
+      setTimeout(() => {
+        setJunimoFeedback(null);
+      }, 2500); // Display feedback for 2.5 seconds
+    }
+    addFoundJunimo(junimoId); // This will also make the Junimo disappear from the map via junimoElements filter
   }, [addFoundJunimo]);
 
   // Create path elements from game data, memoized to prevent re-calculation on every render
@@ -932,54 +988,146 @@ const Fairground: React.FC<FairgroundProps> = () => {
   )), [booths, handleOpenMiniGame]);
 
   // Create NPC elements from the game data
-  const npcElements = useMemo(() => Object.values(booths).map((booth) => {
-    const npcData = characters[booth.characterId];
-    if (!npcData) return null; 
+  const npcElements = useMemo(() => {
+    let elements: JSX.Element[] = [];
 
-    const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
-    const npcBaseY = (booth.position.y - 80) + NPC_HEIGHT; 
-    
-    // If player's feet are above or at the NPC's base, player is behind it, so NPC is in front.
-    const dynamicZIndex = playerFeetY <= npcBaseY ? 6 : 4;
+    // Regular booth NPCs (only if final scene is not active OR if they shouldn't disappear)
+    // For now, let's assume they disappear from original spots when final scene is active.
+    if (!finalSceneActive) {
+      elements = Object.values(booths).map((booth) => {
+        const npcData = characters[booth.characterId];
+        if (!npcData) return null;
 
-    return (
-      <NPC 
-        key={`npc-${booth.id}`}
-        characterId={booth.characterId}
-        position={{
-          x: booth.position.x,
-          y: booth.position.y - 80, 
-        }}
-        styleProps={{ zIndex: dynamicZIndex }} // Pass zIndex as a prop to NPC
-        onInteract={() => {
-          console.log(`NPC ${characters[booth.characterId]?.name} says: "..."`);
-        }}
-      />
-    );
-  }), [booths, playerPosition.y, AVATAR_HEIGHT]); // Added playerPosition.y and AVATAR_HEIGHT to dependencies
+        const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
+        const npcActualY = booth.position.y - 80; // This is the top of the NPC
+        const npcBaseY = npcActualY + NPC_HEIGHT; // This is the bottom of the NPC
+        const dynamicZIndex = playerFeetY <= npcBaseY ? 6 : 4;
 
-  // Create Junimo elements from placedJunimos state
-  const junimoElements = useMemo(() => placedJunimos
-    .filter(junimo => !junimosFound.includes(junimo.id))
-    .map((junimo) => (
-      <img
-        key={junimo.id}
-        src={process.env.PUBLIC_URL + junimo.image}
-        alt={`Junimo ${junimo.id}`}
-        onClick={() => handleJunimoClick(junimo.id)}
-        style={{
-          position: 'absolute',
-          top: `${junimo.position.y}px`,
-          left: `${junimo.position.x}px`,
-          width: `${junimo.width}px`,
-          height: `${junimo.height}px`,
-          boxShadow: '0 0 10px rgba(0,0,0,0.3)',
-          cursor: 'pointer',
-          animation: 'bounce 1s infinite alternate',
-          zIndex: 4,
-        }}
-      />
-    )), [placedJunimos, junimosFound, handleJunimoClick]);
+        return (
+          <NPC
+            key={`npc-${booth.id}`}
+            characterId={booth.characterId}
+            boothId={booth.id}
+            position={{
+              x: booth.position.x, 
+              y: booth.position.y - 80,
+            }}
+            styleProps={{ zIndex: dynamicZIndex }}
+          />
+        );
+      }).filter(Boolean) as JSX.Element[]; // Filter out nulls
+    }
+
+    // NPCs in Town Square for the final scene
+    if (finalSceneActive) {
+      const finalSceneNpcPositions: Record<string, Position> = {
+        [ME_NPC_ID]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 50 }, // Centered, slightly lower
+        // Example positions for other NPCs around ME_NPC_ID
+        [booths.secretBooth.characterId]: { x: TS_X + TS_WIDTH / 2 - 100, y: TS_Y + TS_HEIGHT / 2 - 30 },
+        [booths.booth4.characterId]: { x: TS_X + TS_WIDTH / 2 + 70, y: TS_Y + TS_HEIGHT / 2 - 30 },
+        [booths.booth3.characterId]: { x: TS_X + TS_WIDTH / 2 - 70, y: TS_Y + TS_HEIGHT / 2 + 60 }, // Adjusted
+        [booths.placeholderBooth1.characterId]: { x: TS_X + TS_WIDTH / 2 + 40, y: TS_Y + TS_HEIGHT / 2 + 60 }, // Adjusted
+        [booths.placeholderBooth2.characterId]: { x: TS_X + TS_WIDTH / 2 - 0, y: TS_Y + TS_HEIGHT / 2 - 100 },
+      };
+
+      // Add "ME_NPC_ID"
+      if (characters[ME_NPC_ID]) {
+        elements.push(
+          <NPC
+            key={`npc-${ME_NPC_ID}-final`}
+            characterId={ME_NPC_ID}
+            position={finalSceneNpcPositions[ME_NPC_ID]}
+            styleProps={{ zIndex: 6 }} // Ensure prominent Z-index
+          />
+        );
+      }
+
+      // Add booth NPCs to town square (ensure unique rendering for characters like Megumi)
+      const uniqueCharacterIdsInScene = new Set<string>();
+      uniqueCharacterIdsInScene.add(ME_NPC_ID);
+
+      Object.values(booths).forEach(booth => {
+        if (!uniqueCharacterIdsInScene.has(booth.characterId) && finalSceneNpcPositions[booth.characterId]) {
+          elements.push(
+            <NPC
+              key={`npc-${booth.characterId}-final-${booth.id}`}
+              characterId={booth.characterId}
+              // No boothId prop for final scene, or a special one?
+              // For now, let dialogue in NPC.tsx handle based on characterId if it's ME_NPC_ID
+              position={finalSceneNpcPositions[booth.characterId]}
+              styleProps={{ zIndex: 5 }}
+            />
+          );
+          uniqueCharacterIdsInScene.add(booth.characterId);
+        }
+      });
+    }
+    return elements;
+  }, [booths, playerPosition.y, AVATAR_HEIGHT, finalSceneActive, setFinalSceneActive]);
+
+  // Create Junimo elements
+  const junimoElements = useMemo(() => {
+    let elements: JSX.Element[] = [];
+    // Junimos on the map (not yet found)
+    if (!finalSceneActive) {
+        elements = elements.concat(placedJunimos
+        .filter(junimo => !junimosFound.includes(junimo.id))
+        .map((junimo) => (
+          <img
+            key={junimo.id}
+            src={process.env.PUBLIC_URL + junimo.image}
+            alt={`Junimo ${junimo.id}`}
+            onClick={() => handleJunimoClick(junimo.id, junimo.position)}
+            style={{
+              position: 'absolute',
+              top: `${junimo.position.y}px`,
+              left: `${junimo.position.x}px`,
+              width: `${junimo.width}px`,
+              height: `${junimo.height}px`,
+              boxShadow: '0 0 10px rgba(0,0,0,0.3)',
+              cursor: 'pointer',
+              animation: 'bounce 1s infinite alternate',
+              zIndex: 4,
+            }}
+          />
+        )));
+    }
+
+    // Junimos in the Town Square for the final scene
+    if (finalSceneActive) {
+      const finalSceneJunimoPositions: Position[] = [
+        // Example positions for 5 junimos around the ME_NPC_ID in the new Town Square
+        { x: TS_X + TS_WIDTH / 2 - 60, y: TS_Y + TS_HEIGHT / 2 - 70 },
+        { x: TS_X + TS_WIDTH / 2 + 40, y: TS_Y + TS_HEIGHT / 2 - 70 },
+        { x: TS_X + TS_WIDTH / 2 - 80, y: TS_Y + TS_HEIGHT / 2 + 20 },
+        { x: TS_X + TS_WIDTH / 2 + 60, y: TS_Y + TS_HEIGHT / 2 + 20 },
+        { x: TS_X + TS_WIDTH / 2 - 0, y: TS_Y + TS_HEIGHT / 2 + 60 },
+      ];
+
+      junimosFound.forEach((junimoId, index) => {
+        const definition = junimoDefinitions.find(j => j.id === junimoId);
+        if (definition && index < finalSceneJunimoPositions.length) {
+          elements.push(
+            <img
+              key={`junimo-${junimoId}-final`}
+              src={process.env.PUBLIC_URL + definition.image}
+              alt={`Junimo ${definition.id} - Final Scene`}
+              style={{
+                position: 'absolute',
+                top: `${finalSceneJunimoPositions[index].y}px`,
+                left: `${finalSceneJunimoPositions[index].x}px`,
+                width: `${JUNIMO_WIDTH}px`, // Use JUNIMO_WIDTH
+                height: `${JUNIMO_HEIGHT}px`,// Use JUNIMO_HEIGHT
+                animation: 'bounce 1s infinite alternate',
+                zIndex: 5, 
+              }}
+            />
+          );
+        }
+      });
+    }
+    return elements;
+  }, [placedJunimos, junimosFound, handleJunimoClick, finalSceneActive]);
 
   // Minimap configuration
   const minimapSize = 150;
@@ -1085,6 +1233,38 @@ const Fairground: React.FC<FairgroundProps> = () => {
         
         {/* Avatar */}
         <Avatar />
+
+        {/* Junimo Collection Feedback Animation */}
+        {junimoFeedback && (
+          <div 
+            key={`feedback-${junimoFeedback.id}`} 
+            className="junimo-feedback-animation" 
+            style={{
+              position: 'absolute', 
+              top: `${junimoFeedback.position.y - 30}px`, // Adjusted for new animation scale
+              left: `${junimoFeedback.position.x - 37.5}px`, // Adjusted for new animation scale (75px width / 2)
+              zIndex: 200, 
+              textAlign: 'center',
+              animation: 'junimoCollectedAnimation 2.5s ease-out forwards' 
+            }}
+          >
+            <img 
+              src={process.env.PUBLIC_URL + junimoFeedback.image} 
+              alt={junimoFeedback.name} 
+              style={{ width: '75px', height: '75px', marginBottom: '5px' }} // Made image larger
+            />
+            <p style={{
+              color: '#FFD700', // Gold color
+              backgroundColor: 'rgba(0,0,0,0.7)',
+              padding: '2px 8px',
+              borderRadius: '10px',
+              fontSize: '14px',
+              fontWeight: 'bold',
+            }}>
+              {junimoFeedback.name}
+            </p>
+          </div>
+        )}
       </div>
       
       {/* Minimap */}
@@ -1098,6 +1278,35 @@ const Fairground: React.FC<FairgroundProps> = () => {
             position: 'relative',
           }}
         >
+          {/* Path indicators on minimap */}
+          {pathSegments.map(segment => (
+            <div
+              key={`minimap-path-${segment.id}`}
+              style={{
+                position: 'absolute',
+                top: `${segment.rect.y * minimapScale}px`,
+                left: `${segment.rect.x * minimapScale}px`,
+                width: `${segment.rect.width * minimapScale}px`,
+                height: `${segment.rect.height * minimapScale}px`,
+                backgroundColor: segment.type === 'stone' ? '#A9A9A9' : segment.type === 'gravel' ? '#D3D3D3' : '#D2B48C',
+                zIndex: 1, // Ensure paths are below other indicators
+              }}
+            />
+          ))}
+          {/* Town Square indicator on minimap */}
+          <div
+            key="minimap-town-square"
+            style={{
+              position: 'absolute',
+              top: `${TS_Y * minimapScale}px`,
+              left: `${TS_X * minimapScale}px`,
+              width: `${TS_WIDTH * minimapScale}px`,
+              height: `${TS_HEIGHT * minimapScale}px`,
+              backgroundColor: 'rgba(128, 128, 128, 0.7)', // Grey stone color with some transparency
+              border: '1px solid #5A5A5A', // Darker border for definition
+              zIndex: 2, // Above paths but below player/booths
+            }}
+          />
           {/* Booth indicators */}
           {boothIndicators}
           
@@ -1135,6 +1344,19 @@ const Fairground: React.FC<FairgroundProps> = () => {
           onClose={handleCloseMiniGame} 
         />
       )}
+
+      {/* Town Square Unlocked Prompt Modal */}
+      {showTownSquarePrompt && (
+        <div className="simple-modal-overlay">
+          <div className="simple-modal-content">
+            <h3>Congratulations!</h3>
+            <p>You've completed all the tasks and found all the Junimos!</p>
+            <p>Please head to the newly opened <strong>Town Square</strong> for a special surprise!</p>
+            <p>(It's in the middle of the fairground)</p>
+            <button onClick={() => setShowTownSquarePrompt(false)}>Okay!</button>
+          </div>
+        </div>
+      )}
       
       {/* Debug info */}
       <div style={{ position: 'absolute', top: '10px', left: '10px', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '5px', zIndex: 100 }}>
@@ -1143,6 +1365,13 @@ const Fairground: React.FC<FairgroundProps> = () => {
         Camera: x={cameraPosition.x.toFixed(0)}, y={cameraPosition.y.toFixed(0)}
         <br />
         Junimos Found: {junimosFound.length}/{junimoDefinitions.length} {/* Use junimoDefinitions for total count */}
+        <br /> {/* Dev Button */} 
+        <button 
+          onClick={completeAllObjectives} 
+          style={devButtonStyle}
+        >
+          DEV: Complete All
+        </button>
       </div>
       
       {/* Controls help */}
@@ -1150,9 +1379,57 @@ const Fairground: React.FC<FairgroundProps> = () => {
         Controls: WASD or Arrow Keys to move
       </div>
 
-      {/* Add some CSS animations */}
+      {/* Add some CSS animations and modal styles */}
       <style>
         {`
+          .simple-modal-overlay {
+            position: fixed; /* Use fixed to cover the whole screen */
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); /* Darker overlay */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000; /* High z-index to be on top of everything */
+          }
+
+          .simple-modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            max-width: 500px; /* Max width for the modal */
+            color: #333; /* Darker text color for readability */
+          }
+          
+          .simple-modal-content h3 {
+            color: #333;
+            margin-top: 0;
+          }
+
+          .simple-modal-content p {
+            margin-bottom: 15px;
+            line-height: 1.6;
+          }
+
+          .simple-modal-content button {
+            background-color: #4CAF50; /* Green button */
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+          }
+
+          .simple-modal-content button:hover {
+            background-color: #45a049;
+          }
+
           @keyframes bounce {
             from { transform: translateY(0); }
             to { transform: translateY(-5px); }
@@ -1163,19 +1440,59 @@ const Fairground: React.FC<FairgroundProps> = () => {
             to { transform: translateX(-50%) scale(1.2); }
           }
 
-          @keyframes treeSway { /* Added tree sway animation */
-            from { transform: rotate(-1deg) translateX(-1px); }
-            to { transform: rotate(1deg) translateX(1px); }
+          @keyframes treeSway {
+            0% { transform: rotate(0deg) translateX(0px); }
+            50% { transform: rotate(0.8deg) translateX(1px); }
+            100% { transform: rotate(0deg) translateX(0px); }
           }
 
-          @keyframes flowerSway { /* Added flower sway animation */
-            from { transform: rotate(-2deg); }
-            to { transform: rotate(2deg); }
+          @keyframes flowerSway {
+            0% { transform: rotate(0deg); }
+            50% { transform: rotate(5deg); }
+            100% { transform: rotate(0deg); }
+          }
+
+          @keyframes junimoCollectedAnimation {
+            0% {
+              transform: scale(0.5) translateY(0) rotate(0deg);
+              opacity: 0.5;
+            }
+            20% {
+              transform: scale(1.3) translateY(-30px) rotate(-15deg);
+              opacity: 1;
+            }
+            40% {
+              transform: scale(1.1) translateY(-20px) rotate(10deg);
+            }
+            60% {
+              transform: scale(1.2) translateY(-40px) rotate(-10deg);
+            }
+            80% {
+              transform: scale(1.0) translateY(-10px) rotate(5deg);
+              opacity: 1;
+            }
+            100% {
+              transform: scale(0.8) translateY(50px) rotate(0deg);
+              opacity: 0;
+            }
           }
         `}
       </style>
     </div>
   );
+};
+
+// Style for the dev button (can be moved to a CSS file or kept inline)
+const devButtonStyle: React.CSSProperties = {
+  backgroundColor: '#ff4757',
+  color: 'white',
+  border: 'none',
+  padding: '5px 10px',
+  marginTop: '5px',
+  cursor: 'pointer',
+  borderRadius: '3px',
+  fontSize: '10px',
+  fontWeight: 'bold',
 };
 
 export default Fairground; 

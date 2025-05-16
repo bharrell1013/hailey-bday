@@ -1,23 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { useGame } from '../contexts/GameContext';
 import { useDialogue } from '../contexts/DialogueContext';
-import { characters } from '../data/gameData';
+import { characters, booths as gameBooths } from '../data/gameData';
 
 type NPCProps = {
   characterId: string;
   position: { x: number; y: number };
   onInteract?: () => void;
   styleProps?: React.CSSProperties;
+  boothId?: string;
 };
 
 // Distance at which player can interact with NPC
 const INTERACTION_DISTANCE = 80;
 
-const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps }) => {
-  const { playerPosition } = useGame();
+const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps, boothId: propBoothId }) => {
+  const { playerPosition, boothStates, updateBoothState, finalSceneActive } = useGame();
   const { showDialogue } = useDialogue();
   const [imageLoaded, setImageLoaded] = useState(false);
   
+  const ME_NPC_ID_INTERNAL = 'me_npc'; // Define for local comparison
+
+  // Determine the boothId for this NPC if not directly passed
+  // This is a fallback in case it's not passed, but ideally Fairground should pass it.
+  const npcBoothId = propBoothId || Object.values(gameBooths).find(b => b.characterId === characterId)?.id;
+
   // Get character data
   const character = characters[characterId];
   
@@ -71,12 +78,57 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
   // Handle interaction with NPC
   const handleClick = () => {
     if (isPlayerClose) {
-      // Show the NPC's greeting dialogue
-      if (character.dialogues.greeting) {
-        showDialogue(character.name, character.dialogues.greeting);
+      let dialogueLinesToShow: string[] | undefined = undefined;
+      let dialogueType = 'greeting';
+
+      // Special handling for ME_NPC_ID in the final scene
+      if (finalSceneActive && characterId === ME_NPC_ID_INTERNAL) {
+        if (character.dialogues.finalDialogue && character.dialogues.finalDialogue.length > 0) {
+          dialogueLinesToShow = character.dialogues.finalDialogue;
+          dialogueType = 'finalMeNPC';
+        } else {
+          // Fallback if finalDialogue is missing for some reason
+          dialogueLinesToShow = character.dialogues.greeting;
+          dialogueType = 'finalMeNPCGreetingFallback';
+        }
+      } else if (npcBoothId && character.dialogues.gameWin && character.dialogues.greeting) {
+        // Regular booth NPC dialogue logic (win states, etc.)
+        const currentBoothState = boothStates[npcBoothId];
+        const gameAlreadyWon = currentBoothState?.gamePlayed;
+        const dialogueStage = currentBoothState?.characterDialogueStage || 0;
+
+        if (gameAlreadyWon && !finalSceneActive) { // Only show win dialogue if not in final scene (they might say greetings in final scene)
+          if (dialogueStage < 1) {
+            dialogueLinesToShow = character.dialogues.gameWin;
+            dialogueType = 'gameWinFirstTime';
+            updateBoothState(npcBoothId, { characterDialogueStage: 1 });
+          } else {
+            dialogueLinesToShow = character.dialogues.greeting;
+            dialogueType = 'greetingAfterWin';
+          }
+        } else if (finalSceneActive && character.dialogues.greeting) { // In final scene, booth NPCs give their standard greeting
+            dialogueLinesToShow = character.dialogues.greeting;
+            dialogueType = 'greetingFinalSceneParticipant';
+        }else {
+          dialogueLinesToShow = character.dialogues.greeting;
+          dialogueType = 'greetingPreWin';
+        }
+      } else if (character.dialogues.greeting) {
+        // Default greeting for NPCs not associated with booths or if other conditions don't match
+        dialogueLinesToShow = character.dialogues.greeting;
+        dialogueType = 'defaultGreeting';
       }
       
-      // Call additional interaction callback if provided
+      if (dialogueLinesToShow && dialogueLinesToShow.length > 0) {
+        const randomIndex = Math.floor(Math.random() * dialogueLinesToShow.length);
+        showDialogue(character.name, [dialogueLinesToShow[randomIndex]]); 
+        console.log(`NPC ${character.name} (Booth: ${npcBoothId || 'N/A'}) clicked. FinalScene: ${finalSceneActive}. Dialogue type: ${dialogueType}, Stage: ${boothStates[npcBoothId || '']?.characterDialogueStage}`);
+      } else {
+        // Absolute fallback if no dialogues are defined at all for the character (should not happen with good data)
+        showDialogue(character.name, ["..."]); // Show ellipsis if no lines found
+        console.log(`NPC ${character.name} clicked. No dialogue lines found. Fallback to ellipsis.`);
+      }
+      
       if (onInteract) {
         onInteract();
       }

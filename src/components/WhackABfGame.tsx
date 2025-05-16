@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './WhackABfGame.css';
+import { useGame } from '../contexts/GameContext'; // Corrected import path
 
 // Update image paths to use public directory
 const bailey1 = '/assets/whack-a-bf/bailey1.png';
@@ -45,6 +46,8 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     return savedScore ? parseInt(savedScore, 10) : null;
   });
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
+
+  const { updateBoothState } = useGame(); // Get updateBoothState from context
 
   const gameTimerRef = useRef<NodeJS.Timeout | null>(null);
   const moleActivationTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -114,8 +117,11 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
             setHighScore(currentFinalScore);
             localStorage.setItem(`whackABfHighScore_${boothId}`, currentFinalScore.toString());
         }
+        // Mark the game as played when the timer runs out and game is over
+        updateBoothState(boothId, { gamePlayed: true });
+        console.log(`[WhackABfGame] Game over for booth ${boothId}. Marked as played.`);
     }
-  }, [score, highScore, boothId]);
+  }, [score, highScore, boothId, updateBoothState]);
 
   useEffect(() => {
     if (gameState === 'playing') {

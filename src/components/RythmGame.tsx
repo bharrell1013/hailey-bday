@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as Tone from 'tone';
 import { Midi, type Track } from '@tonejs/midi';
 import './RythmGame.css';
+import { useGame } from '../contexts/GameContext'; // Corrected import path
 
 // Import assets from src folder
 import fortnightAudio from '../assets/audio/fortnight.mp3';
@@ -59,6 +60,8 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
   const [highScore, setHighScore] = useState<number | null>(null);
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
   const [selectedMidiTrackIndex, setSelectedMidiTrackIndex] = useState<number | null>(null);
+
+  const { updateBoothState } = useGame(); // Get updateBoothState from context
 
   const gameContainerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Tone.Player | null>(null);
@@ -537,6 +540,50 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
     
     return '🎵'; // Generic note for others
   };
+
+  // --- Game State Effects ---
+  useEffect(() => {
+    if (gameState === 'playing') {
+      if (playerRef.current && playerRef.current.loaded && Tone.Transport.state !== 'started') {
+        Tone.Transport.start();
+        playerRef.current.start(Tone.now() + Tone.Transport.blockTime); // Start audio aligned with transport
+        console.log("Transport and player started.");
+      }
+      gameLoopRef.current = requestAnimationFrame(gameLoop);
+    } else {
+      if (gameLoopRef.current) {
+        cancelAnimationFrame(gameLoopRef.current);
+        gameLoopRef.current = null;
+      }
+      if ((gameState === 'paused' || gameState === 'finished' || gameState === 'idle') && Tone.Transport.state === 'started') {
+        Tone.Transport.pause();
+        console.log("Transport paused due to game state change to:", gameState);
+      }
+    }
+    return () => {
+      if (gameLoopRef.current) {
+        cancelAnimationFrame(gameLoopRef.current);
+      }
+    };
+  }, [gameState, gameLoop]);
+
+  useEffect(() => {
+    if (gameState === 'finished') {
+      console.log(`[RythmGame] Game finished for booth ${boothId}. Marked as played.`);
+      updateBoothState(boothId, { gamePlayed: true });
+
+      // Update high score logic (already present, but good to confirm it runs on 'finished')
+      if (currentSong && selectedMidiTrackIndex !== null) {
+        const highScoreKey = `rythmGameHighScore_${boothId}_${currentSong.id}_${selectedMidiTrackIndex}`;
+        if (highScore === null || score > highScore) {
+          console.log("New high score!", score, "Saving to:", highScoreKey);
+          setHighScore(score);
+          localStorage.setItem(highScoreKey, score.toString());
+          setIsNewHighScore(true);
+        }
+      }
+    }
+  }, [gameState, boothId, updateBoothState, score, highScore, currentSong, selectedMidiTrackIndex]); // Added dependencies
 
   // --- Render Logic ---
   return (

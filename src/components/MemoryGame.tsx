@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './MemoryGame.css'; // We'll create this CSS file next
+import { useGame } from '../contexts/GameContext'; // Added import
 
 // Define the structure for a card
 interface Card {
@@ -70,6 +71,8 @@ const MemoryGame: React.FC<MemoryGameProps> = ({ boothId, onClose }) => {
     return savedScore ? parseInt(savedScore, 10) : null;
   });
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const { updateBoothState } = useGame(); // Get updateBoothState from context
 
   // --- Timer Logic ---
   useEffect(() => {
@@ -143,6 +146,10 @@ const MemoryGame: React.FC<MemoryGameProps> = ({ boothId, onClose }) => {
   const handleGameWin = () => {
     setIsRunning(false); // Stop the timer
     setIsGameWon(true); // Show the win pop-up
+
+    // Mark the game as played
+    updateBoothState(boothId, { gamePlayed: true });
+    console.log(`[MemoryGame] Game won for booth ${boothId}. Marked as played.`);
 
     // Check and set high score
     const newHighScore = highScore === null || timer < highScore;

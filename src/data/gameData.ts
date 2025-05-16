@@ -2,6 +2,7 @@
 
 // Booth data
 export const booths = {
+  /*
   booth1: { 
     id: 'booth1',
     name: "Slingshot Shenanigans", 
@@ -18,6 +19,7 @@ export const booths = {
     miniGameType: 'fishing', 
     rewardItemId: 'fishPlush'
   },
+  */
   booth3: { 
     id: 'booth3',
     name: "Memory Lane", 
@@ -26,6 +28,7 @@ export const booths = {
     miniGameType: 'MemoryGame', 
     rewardItemId: 'photoAlbum'
   },
+  /*
   fortuneTeller: { 
     id: 'fortuneTeller',
     name: "Fortune Teller", 
@@ -34,6 +37,7 @@ export const booths = {
     miniGameType: 'fortune', 
     rewardItemId: null
   },
+  */
   secretBooth: {
     id: 'secretBooth',
     name: "Whack a BF",
@@ -42,6 +46,7 @@ export const booths = {
     miniGameType: 'whackABF',
     rewardItemId: 'bfPlushie'
   },
+  /*
   starGazer: {
     id: 'starGazer',
     name: "Star Gazer",
@@ -50,6 +55,7 @@ export const booths = {
     miniGameType: 'stargazing',
     rewardItemId: 'stardropFragment'
   },
+  */
   booth4: {
     id: 'booth4',
     name: "Rhythm Challenge",
@@ -57,6 +63,24 @@ export const booths = {
     characterId: 'megumi',
     miniGameType: 'RythmGame',
     rewardItemId: 'musicNoteToken'
+  },
+  // Placeholder Booth 1 (derived from original booth1)
+  placeholderBooth1: { 
+    id: 'placeholderBooth1',
+    name: "Coming Soon!", 
+    position: { x: 200, y: 150 }, // Original position of booth1
+    characterId: 'bakugo', 
+    miniGameType: 'placeholder', 
+    rewardItemId: null
+  },
+  // Placeholder Booth 2 (derived from original booth2)
+  placeholderBooth2: { 
+    id: 'placeholderBooth2',
+    name: "Under Construction", 
+    position: { x: 400, y: 600 }, // Original position: { x: 800, y: 600 } - MOVED
+    characterId: 'bakugo', 
+    miniGameType: 'placeholder',
+    rewardItemId: null
   },
 };
 
@@ -114,7 +138,9 @@ export const characters: Record<string, Character> = {
       ],
       gameWin: [
         "Hmph. Take it.",
-        "You did alright."
+        "You did alright.",
+        "Not bad. You actually won. Impressive.",
+        "Persistence pays off, I guess. Here."
       ],
       gameLoss: [
         "As expected.",
@@ -130,7 +156,11 @@ export const characters: Record<string, Character> = {
     portraitFile: 'char3.png',
     dialogues: {
       greeting: ["Oi, brat. What do you want?"],
-      gameWin: ["Tch. Don't get it twisted."],
+      gameWin: [
+        "Tch. Don't get it twisted.",
+        "Satisfactory. You can have this.",
+        "Hmph. Better than I expected from you."
+      ],
       gameLoss: ["Clean this mess up."],
       fortunes: ["Your future is... clean."]
     }
@@ -145,6 +175,17 @@ export const characters: Record<string, Character> = {
       gameWin: ["...!"],
       gameLoss: ["..."],
       fortunes: ["...your... future... is... hidden..."]
+    }
+  },
+  // Placeholder for "Me" NPC for the final scene
+  me_npc: {
+    id: 'me_npc',
+    name: 'Me', // Your name or a nickname
+    spriteFile: 'me_placeholder_sprite.png', // Placeholder sprite, create this asset
+    portraitFile: 'me_placeholder_portrait.png', // Placeholder portrait, create this asset
+    dialogues: {
+      greeting: ["Hey! You made it!"], // Initial greeting in town square
+      finalDialogue: ["I love you <3"] // Triggered by interaction when conditions are met
     }
   },
   // You can add more characters following the same structure
@@ -300,7 +341,7 @@ const PATH_WIDTH = 50; // Define standard path width
 
 // Helper function to create a path spur to a booth
 // Booths are 70x70. Path ends below the booth, centered.
-const createSpurToBooth = (id_prefix: string, boothPos: {x: number, y: number}, mainPathY: number): PathSegment[] => {
+const createSpurToBooth = (id_prefix: string, boothPos: {x: number, y: number}, mainPathY: number, pathType: 'dirt' | 'gravel' | 'stone' = 'dirt'): PathSegment[] => {
   const boothEntranceX = boothPos.x + (70 - PATH_WIDTH) / 2; // Center path under booth
   const boothEntranceY = boothPos.y + 70; // Path bottom aligns with booth bottom
   return [
@@ -308,58 +349,117 @@ const createSpurToBooth = (id_prefix: string, boothPos: {x: number, y: number}, 
     { 
       id: `${id_prefix}_v_spur`,
       rect: { x: boothEntranceX, y: Math.min(mainPathY, boothEntranceY), width: PATH_WIDTH, height: Math.abs(mainPathY - boothEntranceY) + PATH_WIDTH },
-      type: 'dirt'
+      type: pathType
     }
   ];
 };
 
+// --- Town Square Coordinates (defined before pathSegments and decorationsData that use them) ---
+const TOWN_SQUARE_X = 800; // Stays same
+const TOWN_SQUARE_Y = 850; // UPDATED from 1800 to 850
+const TOWN_SQUARE_WIDTH = 400;
+const TOWN_SQUARE_HEIGHT = 300;
+const TOWN_SQUARE_CENTER_X = TOWN_SQUARE_X + TOWN_SQUARE_WIDTH / 2;
+const TOWN_SQUARE_CENTER_Y = TOWN_SQUARE_Y + TOWN_SQUARE_HEIGHT / 2; // Auto-updates to 850 + 150 = 1000
+
 export const pathSegments: PathSegment[] = [
   // --- Main Arteries ---
-  // Top-most East-West artery (connects Booth1, FortuneTeller)
+  // Top-most East-West artery (connects PlaceholderBooth1)
   { id: 'path_ew_1', rect: { x: 150, y: 250, width: 1150, height: PATH_WIDTH }, type: 'dirt' },
-  // Mid-East-West artery (connects Booth2, Booth3)
-  { id: 'path_ew_2', rect: { x: 750, y: 700, width: 850, height: PATH_WIDTH }, type: 'dirt' },
-  // Bottom-most East-West artery (connects StarGazer, Booth4)
-  { id: 'path_ew_3', rect: { x: 350, y: 1150, width: 350, height: PATH_WIDTH }, type: 'dirt' },
+  
+  // Mid-East-West artery (will be north of new Town Square, connects PlaceholderBooth2, leads towards Booth3)
+  { id: 'path_ew_2', rect: { x: 350, y: 700, width: 1200, height: PATH_WIDTH }, type: 'dirt' }, // Adjusted x and width
+  
+  // Bottom-most East-West artery (will be south of new Town Square, connects Booth4, leads towards SecretBooth)
+  { id: 'path_ew_3', rect: { x: 350, y: 1200, width: 1500, height: PATH_WIDTH }, type: 'dirt' }, // Adjusted y and width
   
   // Left-most North-South artery
-  { id: 'path_ns_1', rect: { x: 150, y: 250, width: PATH_WIDTH, height: 900 + PATH_WIDTH }, type: 'dirt' }, // Connects ew_1 to ew_3 height
-  // Mid North-South artery (left of center)
-  { id: 'path_ns_2', rect: { x: 750, y: 250, width: PATH_WIDTH, height: 450 + PATH_WIDTH }, type: 'dirt' }, // Connects ew_1 to ew_2 height
-  // Mid North-South artery (right of center)
-  { id: 'path_ns_3', rect: { x: 1250, y: 250, width: PATH_WIDTH, height: 450 + PATH_WIDTH }, type: 'dirt' },// Connects ew_1 to ew_2 height
-
-  // --- Spurs to Booths (coordinates are for booth top-left) ---
-  // Booth1 (Slingshot: 200, 150) -> spur from path_ew_1 (y=250)
-  ...createSpurToBooth('b1', {x: 200, y: 150}, 250 + PATH_WIDTH/2),
-  // FortuneTeller (1200, 400) -> spur from path_ew_1 (y=250) or ns_3 (x=1250)
-  { id: 'ft_h_spur', rect: { x: booths.fortuneTeller.position.x + (70 - PATH_WIDTH)/2 - (1250 - (booths.fortuneTeller.position.x + (70-PATH_WIDTH)/2)) , y: booths.fortuneTeller.position.y + 70, width: (1250 - (booths.fortuneTeller.position.x + (70-PATH_WIDTH)/2)) + PATH_WIDTH, height: PATH_WIDTH }, type: 'dirt' }, // Horizontal from booth to ns_3
-  { id: 'ft_v_spur', rect: { x: booths.fortuneTeller.position.x + (70-PATH_WIDTH)/2, y: 250, width: PATH_WIDTH, height: booths.fortuneTeller.position.y + 70 - 250 }, type: 'dirt'}, // Vertical from ew_1
-
-  // Booth2 (Fishing: 800, 600) -> spur from path_ew_2 (y=700)
-  ...createSpurToBooth('b2', {x: 800, y: 600}, 700 - PATH_WIDTH/2),
-
-  // Booth3 (Memory: 1500, 800) -> spur from path_ew_2 (y=700) needs extension or new artery
-  { id: 'path_ew_2_ext_b3', rect: { x: 1250, y: 700, width: 300 + (70-PATH_WIDTH)/2, height: PATH_WIDTH }, type: 'dirt' }, // Extend ew_2 to booth3 area
-  ...createSpurToBooth('b3', {x: 1500, y: 800}, 700 - PATH_WIDTH/2),
-
-  // Booth4 (Rhythm: 600, 1000) -> spur from path_ew_3 (y=1150)
-  ...createSpurToBooth('b4', {x: 600, y: 1000}, 1150 - PATH_WIDTH/2),
-
-  // StarGazer (400, 1200) -> spur from path_ew_3 (y=1150)
-  ...createSpurToBooth('sg', {x: 400, y: 1200}, 1150 - PATH_WIDTH/2),
+  { id: 'path_ns_1', rect: { x: 150, y: 250, width: PATH_WIDTH, height: 950 + PATH_WIDTH }, type: 'dirt' }, // Connects ew_1 to ew_3 height
   
-  // SecretBooth (1800, 1600) - needs a long extension
-  { id: 'path_ns_3_ext_sb', rect: { x: 1250, y: 700, width: PATH_WIDTH, height: 950 + PATH_WIDTH }, type: 'dirt' }, // Extend ns_3 down
-  { id: 'path_ew_4_sb', rect: { x: 1250, y: 1650, width: 550 + (70-PATH_WIDTH)/2, height: PATH_WIDTH }, type: 'dirt' }, // Horizontal path to SB
-  ...createSpurToBooth('sb', {x: 1800, y: 1600}, 1650 - PATH_WIDTH/2),
+  // Mid North-South artery (west of new Town Square)
+  { id: 'path_ns_2', rect: { x: 750, y: 250, width: PATH_WIDTH, height: 950 + PATH_WIDTH }, type: 'dirt' }, // Connects ew_1 to ew_3, west of TS
+
+  // Mid North-South artery (east of new Town Square)
+  { id: 'path_ns_3', rect: { x: 1250, y: 250, width: PATH_WIDTH, height: 950 + PATH_WIDTH }, type: 'dirt' },// Connects ew_1 to ew_3, east of TS
+
+  // --- Spurs to Booths ---
+  // PlaceholderBooth1 (200,150) -> spur from path_ew_1 (y=250)
+  ...createSpurToBooth('pb1', booths.placeholderBooth1.position, 250 + PATH_WIDTH/2),
+
+  // PlaceholderBooth2 (MOVED to 400, 600) -> spur from path_ew_2 (y=700)
+  ...createSpurToBooth('pb2', booths.placeholderBooth2.position, 700 - PATH_WIDTH/2),
+  // Horizontal connector for pb2 to path_ew_2
+  { id: 'pb2_h_connector', rect: { x: booths.placeholderBooth2.position.x + (70 - PATH_WIDTH)/2, y: 700 - PATH_WIDTH, width: (350 - (booths.placeholderBooth2.position.x + (70-PATH_WIDTH)/2)) + PATH_WIDTH , height: PATH_WIDTH}, type: 'dirt'},
+
+
+  // Booth3 (Memory: 1500, 800) -> spur from path_ew_2 (y=700)
+  ...createSpurToBooth('b3', booths.booth3.position, 700 + PATH_WIDTH/2), // Connects from below ew_2
+
+  // Booth4 (Rhythm: 600, 1000) -> spur from path_ew_3 (y=1200)
+  ...createSpurToBooth('b4', booths.booth4.position, 1200 - PATH_WIDTH/2), // Connects from above ew_3
+  
+  // SecretBooth (1800, 1600) -> spur from path_ew_3 (y=1200)
+  ...createSpurToBooth('sb', booths.secretBooth.position, 1200 + PATH_WIDTH/2), // Connects from below ew_3
+
+  // --- Town Square Paths ---
+  // Main Paving
+  { 
+    id: 'ts_main_paving', 
+    rect: { x: TOWN_SQUARE_X, y: TOWN_SQUARE_Y, width: TOWN_SQUARE_WIDTH, height: TOWN_SQUARE_HEIGHT }, 
+    type: 'stone' 
+  },
+  // Path connecting top-center of Town Square upwards to path_ew_2 (y=700)
+  {
+    id: 'path_to_ts_north_spur',
+    rect: { 
+      x: TOWN_SQUARE_CENTER_X - PATH_WIDTH / 2, 
+      y: 700 + PATH_WIDTH, // Start from below path_ew_2
+      width: PATH_WIDTH, 
+      height: TOWN_SQUARE_Y - (700 + PATH_WIDTH) // Connect up to TS top edge
+    },
+    type: 'stone'
+  },
+  // Path connecting bottom-center of Town Square downwards to path_ew_3 (y=1200)
+  {
+    id: 'path_to_ts_south_spur',
+    rect: {
+        x: TOWN_SQUARE_CENTER_X - PATH_WIDTH / 2,
+        y: TOWN_SQUARE_Y + TOWN_SQUARE_HEIGHT, // Start from bottom edge of TS
+        width: PATH_WIDTH,
+        height: (1200 - PATH_WIDTH) - (TOWN_SQUARE_Y + TOWN_SQUARE_HEIGHT) // Connect down to path_ew_3
+    },
+    type: 'stone'
+  },
+  // Optional: East/West connectors from Town Square to ns_2 and ns_3
+  // Connector West from TS to path_ns_2 (x=750)
+  {
+    id: 'path_ts_connector_west',
+    rect: {
+        x: 750 + PATH_WIDTH, // Start from right edge of ns_2
+        y: TOWN_SQUARE_CENTER_Y - PATH_WIDTH / 2,
+        width: TOWN_SQUARE_X - (750 + PATH_WIDTH), // Connect to left edge of TS
+        height: PATH_WIDTH
+    },
+    type: 'stone'
+  },
+  // Connector East from TS to path_ns_3 (x=1250)
+  {
+    id: 'path_ts_connector_east',
+    rect: {
+        x: TOWN_SQUARE_X + TOWN_SQUARE_WIDTH, // Start from right edge of TS
+        y: TOWN_SQUARE_CENTER_Y - PATH_WIDTH / 2,
+        width: 1250 - (TOWN_SQUARE_X + TOWN_SQUARE_WIDTH), // Connect to left edge of ns_3
+        height: PATH_WIDTH
+    },
+    type: 'stone'
+  }
 ];
 
 // Decoration Data (for small items like rocks, logs, etc., or booth specific decor)
 export interface Decoration {
   id: string;
   position: { x: number; y: number };
-  type: 'rock_small' | 'rock_large' | 'log' | 'fence_post' | 'flower_pot';
+  type: 'rock_small' | 'rock_large' | 'log' | 'fence_post' | 'flower_pot' | 'fountain_center'; // Added fountain_center
   width: number;
   height: number;
   // sprite?: string; // Optional: if using image sprites
@@ -372,6 +472,17 @@ export const decorationsData: Decoration[] = [
   { id: 'decor4', position: { x: 850, y: 650 }, type: 'log', width: 40, height: 15 },       // Near booth2
   { id: 'decor5', position: { x: 1480, y: 780 }, type: 'fence_post', width: 10, height: 30 },// Near booth3
   { id: 'decor6', position: { x: 1570, y: 780 }, type: 'fence_post', width: 10, height: 30 },// Near booth3
+  // Town Square Fountain
+  {
+    id: 'ts_fountain',
+    position: { 
+      x: TOWN_SQUARE_CENTER_X - 50, // Fountain width 100, so offset by 50 for center
+      y: TOWN_SQUARE_CENTER_Y - 50  // Fountain height 100, so offset by 50 for center (NOW 1000 - 50 = 950)
+    },
+    type: 'fountain_center', 
+    width: 100,
+    height: 100
+  }
 ];
 
 // export const flowers: Flower[] = []; // Remove static flowers array

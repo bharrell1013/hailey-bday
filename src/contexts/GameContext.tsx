@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { booths as gameBooths, junimoDefinitions } from '../data/gameData';
 
 // Define types for our game state
 export type Position = {
@@ -52,6 +53,13 @@ type GameContextType = {
   setDirection: React.Dispatch<React.SetStateAction<Direction>>;
   isMoving: boolean;
   setIsMoving: React.Dispatch<React.SetStateAction<boolean>>;
+  numberOfMinigamesToWin: number;
+  numberOfJunimosToCollect: number;
+  allObjectivesMet: boolean;
+  townSquareUnlocked: boolean;
+  finalSceneActive: boolean;
+  setFinalSceneActive: React.Dispatch<React.SetStateAction<boolean>>;
+  completeAllObjectives: () => void;
 };
 
 // Default viewport size (visible game area)
@@ -84,6 +92,13 @@ const GameContext = createContext<GameContextType>({
   setDirection: () => {},
   isMoving: false,
   setIsMoving: () => {},
+  numberOfMinigamesToWin: 5,
+  numberOfJunimosToCollect: 5,
+  allObjectivesMet: false,
+  townSquareUnlocked: false,
+  finalSceneActive: false,
+  setFinalSceneActive: () => {},
+  completeAllObjectives: () => {},
 });
 
 // Provider component
@@ -99,6 +114,13 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
   const [junimosFound, setJunimosFound] = useState<string[]>([]);
   const [direction, setDirection] = useState<Direction>('down');
   const [isMoving, setIsMoving] = useState<boolean>(false);
+
+  // New state variables
+  const [numberOfMinigamesToWin] = useState<number>(5);
+  const [numberOfJunimosToCollect] = useState<number>(5);
+  const [allObjectivesMet, setAllObjectivesMet] = useState<boolean>(false);
+  const [townSquareUnlocked, setTownSquareUnlocked] = useState<boolean>(false);
+  const [finalSceneActive, setFinalSceneActive] = useState<boolean>(false);
 
   const addItemToInventory = (item: Item) => {
     setPlayerInventory((prevItems) => [...prevItems, item]);
@@ -118,6 +140,55 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     // Avoid adding duplicates
     setJunimosFound((prevFound) => prevFound.includes(junimoId) ? prevFound : [...prevFound, junimoId]);
   };
+
+  // Function to complete all objectives (for development)
+  const completeAllObjectives = () => {
+    console.log("DEV: Completing all objectives...");
+    // Mark all games as played
+    const newBoothStates = { ...boothStates };
+    for (const boothId in gameBooths) {
+      newBoothStates[boothId] = {
+        ...(newBoothStates[boothId] || { gamePlayed: false, characterDialogueStage: 0 }),
+        gamePlayed: true,
+        characterDialogueStage: 1, // Also advance dialogue stage
+      };
+    }
+    setBoothStates(newBoothStates);
+
+    // Find all Junimos
+    const allJunimoIds = junimoDefinitions.map(j => j.id);
+    setJunimosFound(allJunimoIds);
+
+    // Directly set allObjectivesMet and townSquareUnlocked to true
+    // This bypasses the useEffect for immediate testing, though the useEffect would also catch it.
+    setAllObjectivesMet(true);
+    setTownSquareUnlocked(true);
+    console.log("DEV: All objectives marked as complete. Booth states and Junimos updated.");
+  };
+
+  // Effect to check if all objectives are met
+  useEffect(() => {
+    const gamesWon = Object.values(boothStates).filter(booth => booth.gamePlayed).length;
+    const junimosCollected = junimosFound.length;
+
+    if (gamesWon >= numberOfMinigamesToWin && junimosCollected >= numberOfJunimosToCollect) {
+      setAllObjectivesMet(true);
+    } else {
+      setAllObjectivesMet(false); // Ensure it can be reset if needed (e.g. game reset feature)
+    }
+  }, [boothStates, junimosFound, numberOfMinigamesToWin, numberOfJunimosToCollect]);
+
+  // Effect to unlock town square when all objectives are met
+  useEffect(() => {
+    if (allObjectivesMet) {
+      setTownSquareUnlocked(true);
+      // Optionally, you could trigger a notification or an event here
+      console.log("All objectives met! Town Square is now unlocked.");
+    } else {
+        // If objectives are somehow unmet later, lock the square (optional, depends on game logic)
+        setTownSquareUnlocked(false);
+    }
+  }, [allObjectivesMet]);
 
   return (
     <GameContext.Provider
@@ -142,6 +213,13 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         setDirection,
         isMoving,
         setIsMoving,
+        numberOfMinigamesToWin,
+        numberOfJunimosToCollect,
+        allObjectivesMet,
+        townSquareUnlocked,
+        finalSceneActive,
+        setFinalSceneActive,
+        completeAllObjectives,
       }}
     >
       {children}
