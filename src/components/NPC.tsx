@@ -15,7 +15,7 @@ type NPCProps = {
 const INTERACTION_DISTANCE = 80;
 
 const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps, boothId: propBoothId }) => {
-  const { playerPosition, boothStates, updateBoothState, finalSceneActive } = useGame();
+  const { playerPosition, boothStates, updateBoothState, finalSceneActive, setGameCompleted } = useGame();
   const { showDialogue } = useDialogue();
   const [imageLoaded, setImageLoaded] = useState(false);
   
@@ -86,6 +86,9 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
         if (character.dialogues.finalDialogue && character.dialogues.finalDialogue.length > 0) {
           dialogueLinesToShow = character.dialogues.finalDialogue;
           dialogueType = 'finalMeNPC';
+          // Call setGameCompleted after this dialogue is shown
+          // We'll do this by passing a callback to showDialogue if possible, or setting a flag
+          // For now, let's assume showDialogue is synchronous for simplicity here, or we handle it in DialogueContext
         } else {
           // Fallback if finalDialogue is missing for some reason
           dialogueLinesToShow = character.dialogues.greeting;
@@ -106,9 +109,13 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
             dialogueLinesToShow = character.dialogues.greeting;
             dialogueType = 'greetingAfterWin';
           }
-        } else if (finalSceneActive && character.dialogues.greeting) { // In final scene, booth NPCs give their standard greeting
+        } else if (finalSceneActive && characterId !== ME_NPC_ID_INTERNAL && character.dialogues.finalSceneGreeting && character.dialogues.finalSceneGreeting.length > 0) {
+          // Use finalSceneGreeting for other NPCs in the final scene
+          dialogueLinesToShow = character.dialogues.finalSceneGreeting;
+          dialogueType = 'finalSceneGreetingParticipant';
+        } else if (finalSceneActive && character.dialogues.greeting) { // Fallback for final scene participants if no finalSceneGreeting
             dialogueLinesToShow = character.dialogues.greeting;
-            dialogueType = 'greetingFinalSceneParticipant';
+            dialogueType = 'greetingFinalSceneParticipantFallback';
         }else {
           dialogueLinesToShow = character.dialogues.greeting;
           dialogueType = 'greetingPreWin';
@@ -123,6 +130,15 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
         const randomIndex = Math.floor(Math.random() * dialogueLinesToShow.length);
         showDialogue(character.name, [dialogueLinesToShow[randomIndex]]); 
         console.log(`NPC ${character.name} (Booth: ${npcBoothId || 'N/A'}) clicked. FinalScene: ${finalSceneActive}. Dialogue type: ${dialogueType}, Stage: ${boothStates[npcBoothId || '']?.characterDialogueStage}`);
+        
+        // If this was ME_NPC's final dialogue, trigger game completed state
+        if (dialogueType === 'finalMeNPC') {
+          // Optionally add a small delay before setting game completed to allow dialogue to be read
+          setTimeout(() => {
+            setGameCompleted(true);
+            console.log("ME_NPC final dialogue shown, game marked as completed.");
+          }, 500); // 0.5 second delay, adjust as needed
+        }
       } else {
         // Absolute fallback if no dialogues are defined at all for the character (should not happen with good data)
         showDialogue(character.name, ["..."]); // Show ellipsis if no lines found

@@ -60,6 +60,9 @@ type GameContextType = {
   finalSceneActive: boolean;
   setFinalSceneActive: React.Dispatch<React.SetStateAction<boolean>>;
   completeAllObjectives: () => void;
+  gameCompleted: boolean;
+  setGameCompleted: React.Dispatch<React.SetStateAction<boolean>>;
+  resetGameForPlayAgain: () => void;
 };
 
 // Default viewport size (visible game area)
@@ -99,6 +102,9 @@ const GameContext = createContext<GameContextType>({
   finalSceneActive: false,
   setFinalSceneActive: () => {},
   completeAllObjectives: () => {},
+  gameCompleted: false,
+  setGameCompleted: () => {},
+  resetGameForPlayAgain: () => {},
 });
 
 // Provider component
@@ -121,6 +127,7 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
   const [allObjectivesMet, setAllObjectivesMet] = useState<boolean>(false);
   const [townSquareUnlocked, setTownSquareUnlocked] = useState<boolean>(false);
   const [finalSceneActive, setFinalSceneActive] = useState<boolean>(false);
+  const [gameCompleted, setGameCompleted] = useState<boolean>(false);
 
   const addItemToInventory = (item: Item) => {
     setPlayerInventory((prevItems) => [...prevItems, item]);
@@ -164,6 +171,29 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
     setAllObjectivesMet(true);
     setTownSquareUnlocked(true);
     console.log("DEV: All objectives marked as complete. Booth states and Junimos updated.");
+  };
+
+  const resetGameForPlayAgain = () => {
+    console.log("Resetting game for play again...");
+    // Reset player position to a default starting point
+    setPlayerPosition({ x: 400, y: 300 }); // Or your defined SAFE_SPAWN_POSITION
+    // Reset booth states (all games unplayed, dialogue stage 0)
+    const initialBoothStates: Record<string, BoothState> = {};
+    for (const boothId in gameBooths) {
+        initialBoothStates[boothId] = { gamePlayed: false, characterDialogueStage: 0 };
+    }
+    setBoothStates(initialBoothStates);
+    // Reset Junimos found
+    setJunimosFound([]);
+    // Reset objective trackers
+    setAllObjectivesMet(false);
+    setTownSquareUnlocked(false);
+    // Reset scene/game completion flags
+    setFinalSceneActive(false);
+    setGameCompleted(false);
+    // Optionally reset inventory, player sprite, etc., if desired
+    // setPlayerInventory([]);
+    console.log("Game has been reset.");
   };
 
   // Effect to check if all objectives are met
@@ -220,6 +250,9 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         finalSceneActive,
         setFinalSceneActive,
         completeAllObjectives,
+        gameCompleted,
+        setGameCompleted,
+        resetGameForPlayAgain,
       }}
     >
       {children}

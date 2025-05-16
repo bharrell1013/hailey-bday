@@ -124,7 +124,9 @@ const Fairground: React.FC<FairgroundProps> = () => {
     townSquareUnlocked, // Added from GameContext
     finalSceneActive, // Added from GameContext
     setFinalSceneActive, // Added from GameContext, will be used soon
-    completeAllObjectives // Added for dev button
+    completeAllObjectives, // Added for dev button
+    gameCompleted, // Added from GameContext
+    resetGameForPlayAgain // Added from GameContext
   } = useGame();
   
   const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
@@ -1021,13 +1023,12 @@ const Fairground: React.FC<FairgroundProps> = () => {
     // NPCs in Town Square for the final scene
     if (finalSceneActive) {
       const finalSceneNpcPositions: Record<string, Position> = {
-        [ME_NPC_ID]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 50 }, // Centered, slightly lower
-        // Example positions for other NPCs around ME_NPC_ID
-        [booths.secretBooth.characterId]: { x: TS_X + TS_WIDTH / 2 - 100, y: TS_Y + TS_HEIGHT / 2 - 30 },
-        [booths.booth4.characterId]: { x: TS_X + TS_WIDTH / 2 + 70, y: TS_Y + TS_HEIGHT / 2 - 30 },
-        [booths.booth3.characterId]: { x: TS_X + TS_WIDTH / 2 - 70, y: TS_Y + TS_HEIGHT / 2 + 60 }, // Adjusted
-        [booths.placeholderBooth1.characterId]: { x: TS_X + TS_WIDTH / 2 + 40, y: TS_Y + TS_HEIGHT / 2 + 60 }, // Adjusted
-        [booths.placeholderBooth2.characterId]: { x: TS_X + TS_WIDTH / 2 - 0, y: TS_Y + TS_HEIGHT / 2 - 100 },
+        [ME_NPC_ID]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 30 }, // Centered, slightly lower
+        // Levi, Megumi, Bakugo in an arc
+        [characters.levi.id]: { x: TS_X + TS_WIDTH / 2 - 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 }, // Levi (left-ish, adjusted further)
+        [characters.megumi.id]: { x: TS_X + TS_WIDTH / 2 + 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },    // Megumi (right-ish, adjusted further)
+        [characters.bakugo.id]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 110 - NPC_HEIGHT / 2 },   // Bakugo (top-center of arc, adjusted further)
+        [characters.mimikyu.id]: { x: TS_X + TS_WIDTH / 2 - 150 - NPC_WIDTH /2, y: TS_Y + TS_HEIGHT /2 -0 - NPC_HEIGHT /2} // Mimikyu far left middle
       };
 
       // Add "ME_NPC_ID"
@@ -1047,13 +1048,13 @@ const Fairground: React.FC<FairgroundProps> = () => {
       uniqueCharacterIdsInScene.add(ME_NPC_ID);
 
       Object.values(booths).forEach(booth => {
-        if (!uniqueCharacterIdsInScene.has(booth.characterId) && finalSceneNpcPositions[booth.characterId]) {
+        // Ensure the character has a defined position for the final scene AND hasn't been added yet.
+        // This correctly handles cases like Bakugo (placeholder NPCs) vs. specific characters like Megumi/Levi.
+        if (characters[booth.characterId] && finalSceneNpcPositions[booth.characterId] && !uniqueCharacterIdsInScene.has(booth.characterId)) {
           elements.push(
             <NPC
               key={`npc-${booth.characterId}-final-${booth.id}`}
               characterId={booth.characterId}
-              // No boothId prop for final scene, or a special one?
-              // For now, let dialogue in NPC.tsx handle based on characterId if it's ME_NPC_ID
               position={finalSceneNpcPositions[booth.characterId]}
               styleProps={{ zIndex: 5 }}
             />
@@ -1061,9 +1062,24 @@ const Fairground: React.FC<FairgroundProps> = () => {
           uniqueCharacterIdsInScene.add(booth.characterId);
         }
       });
+
+      // Revised logic to add NPCs based on finalSceneNpcPositions keys, ensuring no duplicates
+      for (const charId in finalSceneNpcPositions) {
+        if (charId !== ME_NPC_ID && characters[charId] && !uniqueCharacterIdsInScene.has(charId)) {
+          elements.push(
+            <NPC
+              key={`npc-${charId}-final-direct`}
+              characterId={charId}
+              position={finalSceneNpcPositions[charId]}
+              styleProps={{ zIndex: 5 }}
+            />
+          );
+          uniqueCharacterIdsInScene.add(charId);
+        }
+      }
     }
     return elements;
-  }, [booths, playerPosition.y, AVATAR_HEIGHT, finalSceneActive, setFinalSceneActive]);
+  }, [booths, playerPosition.y, AVATAR_HEIGHT, finalSceneActive, setFinalSceneActive]); // Dependencies updated in previous step, ensure they are correct
 
   // Create Junimo elements
   const junimoElements = useMemo(() => {
@@ -1096,12 +1112,14 @@ const Fairground: React.FC<FairgroundProps> = () => {
     // Junimos in the Town Square for the final scene
     if (finalSceneActive) {
       const finalSceneJunimoPositions: Position[] = [
-        // Example positions for 5 junimos around the ME_NPC_ID in the new Town Square
-        { x: TS_X + TS_WIDTH / 2 - 60, y: TS_Y + TS_HEIGHT / 2 - 70 },
-        { x: TS_X + TS_WIDTH / 2 + 40, y: TS_Y + TS_HEIGHT / 2 - 70 },
-        { x: TS_X + TS_WIDTH / 2 - 80, y: TS_Y + TS_HEIGHT / 2 + 20 },
-        { x: TS_X + TS_WIDTH / 2 + 60, y: TS_Y + TS_HEIGHT / 2 + 20 },
-        { x: TS_X + TS_WIDTH / 2 - 0, y: TS_Y + TS_HEIGHT / 2 + 60 },
+        // 5 Junimos in an arc in front of ME_NPC
+        // ME_NPC_ID is roughly at y = TS_Y + TS_HEIGHT / 2 + 30 = 850 + 150 + 30 = 1030 (top edge)
+        // Junimos will be around y = 1030 + NPC_HEIGHT + 20 = 1030 + 64 + 20 = 1114
+        { x: TS_X + TS_WIDTH / 2 - JUNIMO_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 + 80 }, // Center Junimo
+        { x: TS_X + TS_WIDTH / 2 - JUNIMO_WIDTH / 2 - 50, y: TS_Y + TS_HEIGHT / 2 + 70 }, // Left 1
+        { x: TS_X + TS_WIDTH / 2 - JUNIMO_WIDTH / 2 + 50, y: TS_Y + TS_HEIGHT / 2 + 70 }, // Right 1
+        { x: TS_X + TS_WIDTH / 2 - JUNIMO_WIDTH / 2 - 100, y: TS_Y + TS_HEIGHT / 2 + 80  }, // Far Left
+        { x: TS_X + TS_WIDTH / 2 - JUNIMO_WIDTH / 2 + 100, y: TS_Y + TS_HEIGHT / 2 + 80 }, // Far Right
       ];
 
       junimosFound.forEach((junimoId, index) => {
@@ -1476,8 +1494,74 @@ const Fairground: React.FC<FairgroundProps> = () => {
               opacity: 0;
             }
           }
+
+          .game-completed-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000; // Higher than other modals
+            animation: fadeInBlackOverlay 1.5s forwards;
+          }
+
+          .game-completed-content {
+            color: white;
+            text-align: center;
+            opacity: 0;
+            animation: fadeInContent 1s 1.5s forwards; // Start after overlay fades in
+            padding: 20px;
+            background-color: rgba(20, 20, 20, 0.7); 
+            border-radius: 10px;
+          }
+          
+          .game-completed-content h2 {
+            font-size: 3em;
+            margin-bottom: 20px;
+          }
+
+          .game-completed-content button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1.2em;
+            transition: background-color 0.3s ease;
+            margin-top: 20px;
+          }
+
+          .game-completed-content button:hover {
+            background-color: #45a049;
+          }
+
+          @keyframes fadeInBlackOverlay {
+            from { background-color: rgba(0, 0, 0, 0); }
+            to { background-color: rgba(0, 0, 0, 0.95); } /* Darker final state */
+          }
+
+          @keyframes fadeInContent {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
         `}
       </style>
+
+      {/* Game Completed Overlay */}
+      {gameCompleted && (
+        <div className="game-completed-overlay">
+          <div className="game-completed-content">
+            <h2>Game Complete!</h2>
+            <p>Thank you for playing!</p>
+            <button onClick={resetGameForPlayAgain}>Play Again</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

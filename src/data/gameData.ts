@@ -69,7 +69,7 @@ export const booths = {
     id: 'placeholderBooth1',
     name: "Coming Soon!", 
     position: { x: 200, y: 150 }, // Original position of booth1
-    characterId: 'bakugo', 
+    characterId: 'mimikyu',
     miniGameType: 'placeholder', 
     rewardItemId: null
   },
@@ -95,6 +95,7 @@ export interface Character {
     gameWin?: string[];
     gameLoss?: string[];
     fortunes?: string[];
+    finalSceneGreeting?: string[];
     [key: string]: string[] | undefined;
   };
 }
@@ -124,6 +125,10 @@ export const characters: Record<string, Character> = {
         "I predict you'll face a challenge soon. Don't you DARE back down!",
         "Someone is thinking about you... probably wondering how you're so WEAK!",
         "Your lucky color today is... ORANGE! Like EXPLOSIONS!"
+      ],
+      finalSceneGreeting: [
+        "Hmph. So you actually made it. Impressive... for you.",
+        "Don't think this means you're better than me!"
       ]
     }
   },
@@ -146,7 +151,11 @@ export const characters: Record<string, Character> = {
         "As expected.",
         "Try harder next time."
       ],
-      fortunes: [] // Placeholder for fortunes if needed
+      fortunes: [],
+      finalSceneGreeting: [
+        "You've done well. It's good to see everyone together.",
+        "Congratulations."
+      ]
     }
   },
   levi: {
@@ -162,7 +171,11 @@ export const characters: Record<string, Character> = {
         "Hmph. Better than I expected from you."
       ],
       gameLoss: ["Clean this mess up."],
-      fortunes: ["Your future is... clean."]
+      fortunes: ["Your future is... clean."],
+      finalSceneGreeting: [
+        "Oi. You finally showed up. Took you long enough.",
+        "Not bad, brat. You actually managed to pull it off."
+      ]
     }
   },
   mimikyu: {
@@ -174,7 +187,11 @@ export const characters: Record<string, Character> = {
       greeting: ["...?"],
       gameWin: ["...!"],
       gameLoss: ["..."],
-      fortunes: ["...your... future... is... hidden..."]
+      fortunes: ["...your... future... is... hidden..."],
+      finalSceneGreeting: [
+        "...You... came...",
+        "...! <3"
+      ]
     }
   },
   // Placeholder for "Me" NPC for the final scene
