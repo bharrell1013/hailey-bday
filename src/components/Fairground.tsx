@@ -5,6 +5,7 @@ import DialogueBox from './DialogueBox';
 import MemoryGame from './MemoryGame';
 import RythmGame from './RythmGame';
 import WhackABfGame from './WhackABfGame';
+import TowerTycoonGame from './TowerTycoonGame/TowerTycoonGame'; // Added import
 import { useGame, Direction, Position } from '../contexts/GameContext';
 import { 
   booths, 
@@ -638,11 +639,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
     const movementKeys = new Set(['w', 'arrowup', 's', 'arrowdown', 'a', 'arrowleft', 'd', 'arrowright']);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // --- Add check: Ignore movement if a game modal is open ---
-      if (isMemoryGameOpen || isRythmGameOpen || isWhackABfGameOpen) {
+      const gameIsOpen = currentGameBoothId !== null && booths[currentGameBoothId as keyof typeof booths]?.miniGameType !== undefined;
+      if (gameIsOpen) {
         return;
       }
-      // --- End check ---
 
       const key = e.key.toLowerCase();
       if (!movementKeys.has(key) || keysPressed.current.has(key)) return;
@@ -668,11 +668,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      // --- Add check: Ignore movement if a game modal is open ---
-      if (isMemoryGameOpen || isRythmGameOpen || isWhackABfGameOpen) {
+      const gameIsOpen = currentGameBoothId !== null && booths[currentGameBoothId as keyof typeof booths]?.miniGameType !== undefined;
+      if (gameIsOpen) {
         return;
       }
-      // --- End check ---
       
       const key = e.key.toLowerCase();
       if (!movementKeys.has(key)) return;
@@ -720,7 +719,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       // Avoid setting state in cleanup if component might unmount rapidly
       // setIsMoving(false); 
     };
-  }, [setDirection, setIsMoving, movePlayer, isMemoryGameOpen, isRythmGameOpen, isWhackABfGameOpen]); // Add game open states to dependencies
+  }, [setDirection, setIsMoving, movePlayer, currentGameBoothId]); // Replaced game open states with currentGameBoothId
 
   // Style for the fairground area (viewport)
   const fairgroundStyle: React.CSSProperties = {
@@ -933,29 +932,29 @@ const Fairground: React.FC<FairgroundProps> = () => {
 
   // --- Mini Game Handling ---
   const handleOpenMiniGame = useCallback((boothId: string) => {
-    const booth = booths[boothId as keyof typeof booths]; // Added type assertion for safety
+    const booth = booths[boothId as keyof typeof booths]; 
     if (!booth) {
       console.error(`Booth with id ${boothId} not found.`);
       return;
     }
-    if (booth.miniGameType === 'MemoryGame') { 
-      setIsMemoryGameOpen(true);
-    } else if (booth.miniGameType === 'RythmGame') {
-      setIsRythmGameOpen(true);
-    } else if (booth.miniGameType === 'whackABF') {
-      setIsWhackABfGameOpen(true);
-    } else {
-      console.log(`No mini-game configured for booth: ${booth.name}`);
-    }
-    setCurrentGameBoothId(boothId);
-  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setCurrentGameBoothId]);
+    
+    setCurrentGameBoothId(boothId); // Set the current game ID first
+
+    // Explicitly set other game flags based on the selected game type
+    setIsMemoryGameOpen(booth.miniGameType === 'MemoryGame'); 
+    setIsRythmGameOpen(booth.miniGameType === 'RythmGame');
+    setIsWhackABfGameOpen(booth.miniGameType === 'whackABF');
+    // TowerTycoonGame visibility is handled by its specific condition using currentGameBoothId and booth type
+
+  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen]);
 
   const handleCloseMiniGame = useCallback(() => {
+    setCurrentGameBoothId(null);
+    // Always ensure all boolean flags are false on close
     setIsMemoryGameOpen(false);
     setIsRythmGameOpen(false);
     setIsWhackABfGameOpen(false);
-    setCurrentGameBoothId(null);
-  }, [setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setCurrentGameBoothId]);
+  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen]);
 
   // Create booth elements from the game data
   const boothElements = useMemo(() => Object.values(booths).map((booth) => (
@@ -1358,6 +1357,15 @@ const Fairground: React.FC<FairgroundProps> = () => {
       {/* WhackABf Game Modal */}
       {isWhackABfGameOpen && currentGameBoothId && (
         <WhackABfGame 
+          boothId={currentGameBoothId} 
+          onClose={handleCloseMiniGame} 
+        />
+      )}
+
+      {/* Tower Tycoon Game Modal */} 
+      {currentGameBoothId && booths[currentGameBoothId as keyof typeof booths]?.miniGameType === 'TowerTycoonGame' && (
+        <TowerTycoonGame 
+          key={currentGameBoothId} // Key is important for ensuring a fresh state if ID changes
           boothId={currentGameBoothId} 
           onClose={handleCloseMiniGame} 
         />

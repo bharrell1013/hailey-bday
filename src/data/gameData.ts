@@ -67,10 +67,10 @@ export const booths = {
   // Placeholder Booth 1 (derived from original booth1)
   placeholderBooth1: { 
     id: 'placeholderBooth1',
-    name: "Coming Soon!", 
+    name: "Tower Tycoon",
     position: { x: 200, y: 150 }, // Original position of booth1
     characterId: 'mimikyu',
-    miniGameType: 'placeholder', 
+    miniGameType: 'TowerTycoonGame',
     rewardItemId: null
   },
   // Placeholder Booth 2 (derived from original booth2)
