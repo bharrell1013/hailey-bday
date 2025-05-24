@@ -2,24 +2,6 @@
 
 // Booth data
 export const booths = {
-  /*
-  booth1: { 
-    id: 'booth1',
-    name: "Slingshot Shenanigans", 
-    position: { x: 200, y: 150 },
-    characterId: 'bakugo', 
-    miniGameType: 'slingshot', 
-    rewardItemId: 'jokeArrow'
-  },
-  booth2: { 
-    id: 'booth2',
-    name: "Fishing Fun", 
-    position: { x: 800, y: 600 },
-    characterId: 'bakugo', // Using same character temporarily
-    miniGameType: 'fishing', 
-    rewardItemId: 'fishPlush'
-  },
-  */
   booth3: { 
     id: 'booth3',
     name: "Memory Lane", 
@@ -28,16 +10,6 @@ export const booths = {
     miniGameType: 'MemoryGame', 
     rewardItemId: 'photoAlbum'
   },
-  /*
-  fortuneTeller: { 
-    id: 'fortuneTeller',
-    name: "Fortune Teller", 
-    position: { x: 1200, y: 400 },
-    characterId: 'mimikyu', // Using same character temporarily
-    miniGameType: 'fortune', 
-    rewardItemId: null
-  },
-  */
   secretBooth: {
     id: 'secretBooth',
     name: "Whack a BF",
@@ -46,39 +18,29 @@ export const booths = {
     miniGameType: 'whackABF',
     rewardItemId: 'bfPlushie'
   },
-  /*
-  starGazer: {
-    id: 'starGazer',
-    name: "Star Gazer",
-    position: { x: 400, y: 1200 },
-    characterId: 'bakugo', // Using same character temporarily
-    miniGameType: 'stargazing',
-    rewardItemId: 'stardropFragment'
-  },
-  */
   booth4: {
     id: 'booth4',
     name: "Rhythm Challenge",
     position: { x: 600, y: 1000 },
-    characterId: 'megumi',
+    characterId: 'bakugo',
     miniGameType: 'RythmGame',
     rewardItemId: 'musicNoteToken'
   },
   // Placeholder Booth 1 (derived from original booth1)
   placeholderBooth1: { 
     id: 'placeholderBooth1',
-    name: "Tower Tycoon",
+    name: "Sofie's Cat Defense",
     position: { x: 200, y: 150 }, // Original position of booth1
-    characterId: 'mimikyu',
+    characterId: 'sofie',
     miniGameType: 'TowerTycoonGame',
-    rewardItemId: null
+    rewardItemId: 'catTreat'
   },
   // Placeholder Booth 2 (derived from original booth2)
   placeholderBooth2: { 
     id: 'placeholderBooth2',
     name: "Under Construction", 
     position: { x: 400, y: 600 }, // Original position: { x: 800, y: 600 } - MOVED
-    characterId: 'bakugo', 
+    characterId: 'mimikyu', 
     miniGameType: 'placeholder',
     rewardItemId: null
   },
@@ -194,6 +156,39 @@ export const characters: Record<string, Character> = {
       ]
     }
   },
+  sofie: {
+    id: 'sofie',
+    name: 'Sofie',
+    spriteFile: 'char5.png',
+    portraitFile: 'char5.png',
+    dialogues: {
+      greeting: [
+        "*purrs* Welcome to my Tower Defense game!",
+        "Meow! Want to help defend my territory from those pesky mice?",
+        "*stretches* I've been waiting for a challenger all day!"
+      ],
+      gameWin: [
+        "*happy purr* Excellent work, human! You've earned my respect!",
+        "Meow meow! You're quite the strategist - almost as clever as a cat!",
+        "*head bonks affectionately* Well done! The mice didn't stand a chance!"
+      ],
+      gameLoss: [
+        "*disappointed meow* Those mice got past your defenses...",
+        "*flicks tail* Don't worry, even the best cats miss their prey sometimes.",
+        "*gentle purr* Try again? I believe you can do better!"
+      ],
+      fortunes: [
+        "I see... many successful hunts in your future! *purrs*",
+        "The whiskers never lie - good fortune is coming your way!",
+        "*sniffs air* I sense... tuna in your near future!",
+        "My cat senses tell me someone special thinks you're purr-fect!"
+      ],
+      finalSceneGreeting: [
+        "*contented purr* You made it! I knew you had the heart of a true cat.",
+        "*rubs against you* Meow! Thank you for playing with me!"
+      ]
+    }
+  },
   // Placeholder for "Me" NPC for the final scene
   me_npc: {
     id: 'me_npc',
@@ -252,6 +247,12 @@ export const items = {
     name: "Cuddly BF Plushie", 
     icon: 'bf_plushie_icon.png',
     description: "A surprisingly cuddly plushie won from a game of Whack a BF!"
+  },
+  catTreat: {
+    itemId: 'catTreat',
+    name: "Sofie's Special Fish Treat",
+    icon: 'fish_treat_icon.png',
+    description: "A premium fish treat earned by helping Sofie defend against the mice invasion!"
   }
 };
 

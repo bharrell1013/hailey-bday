@@ -1,0 +1,92 @@
+.objective-tracker-container {
+  position: absolute; /* Positioned within the Fairground component */
+  top: 15px;
+  right: 15px; 
+  /* Or top: 50%; left: 50%; transform: translate(-50%, -50%); for center */
+  /* Or top: 15px; left: 50%; transform: translateX(-50%); for top-center */
+  background-color: rgba(71, 45, 60, 0.85); /* Dark wood/purpleish, from Stardew menu */
+  border: 3px solid #654321; /* Darker wood border */
+  border-image: url("data:image/svg+xml,%3Csvg width='9' height='9' viewBox='0 0 9 9' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0H3V3H0V0Z' fill='%23F8D568'/%3E%3Cpath d='M3 0H6V3H3V0Z' fill='%23C0A050'/%3E%3Cpath d='M6 0H9V3H6V0Z' fill='%23F8D568'/%3E%3Cpath d='M0 3H3V6H0V3Z' fill='%23C0A050'/%3E%3Cpath d='M3 3H6V6H3V3Z' fill='%238B4513'/%3E%3Cpath d='M6 3H9V6H6V3Z' fill='%23C0A050'/%3E%3Cpath d='M0 6H3V9H0V6Z' fill='%23F8D568'/%3E%3Cpath d='M3 6H6V9H3V6Z' fill='%23C0A050'/%3E%3Cpath d='M6 6H9V9H6V6Z' fill='%23F8D568'/%3E%3C/svg%3E") 3 stretch;
+  border-width: 9px; /* Control the thickness of the SVG border */
+  padding: 10px;
+  border-radius: 5px; /* Subtle rounding */
+  color: #f8d568; /* Stardew gold text */
+  font-family: 'StardewValley', 'Press Start 2P', sans-serif; /* Stardew font or fallback pixel */
+  display: flex;
+  flex-direction: column; /* Stack sections vertically */
+  gap: 15px; /* Space between minigame and junimo sections */
+  z-index: 1001; /* Above minimap, below modals */
+  min-width: 180px;
+  image-rendering: pixelated;
+}
+
+.tracker-section {
+  background-color: rgba(0,0,0,0.2); /* Slightly darker inner background */
+  padding: 8px;
+  border-radius: 3px;
+}
+
+.tracker-title {
+  margin-top: 0;
+  margin-bottom: 8px;
+  font-size: 1em; /* Adjust as needed */
+  text-align: center;
+  color: #f8d568; /* Gold */
+  border-bottom: 2px solid #C0A050; /* Lighter wood color for divider */
+  padding-bottom: 5px;
+}
+
+.tracker-content {
+  display: flex;
+  flex-wrap: wrap; /* Allow items to wrap */
+  justify-content: center; /* Center items if they wrap */
+  gap: 5px; /* Space between individual icons */
+  margin-bottom: 8px;
+}
+
+.objective-item {
+  display: flex;
+  align-items: center;
+  font-size: 1.2em; /* Larger icons */
+}
+
+.objective-icon {
+  margin-right: 0; /* No margin if only icon */
+  line-height: 1; /* For better alignment of text/emoji icons */
+}
+
+.objective-item.completed .objective-icon {
+  /* Could add a glow or different color if needed */
+}
+
+.tracker-count {
+  text-align: center;
+  margin: 0;
+  font-size: 0.9em;
+  color: #f8f8f2; /* Lighter, less prominent than title */
+}
+
+/* Junimo specific styling */
+.junimo-sprite {
+  width: 20px; /* Adjust to fit nicely */
+  height: 20px;
+  display: inline-block;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
+.junimo-sprite.found {
+  /* Already has its image */
+}
+
+.junimo-sprite.placeholder {
+  background-color: rgba(0,0,0,0.3);
+  border: 1px dashed #C0A050;
+  color: #C0A050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 2px;
+} 

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './TowerTycoonGame.css';
 import { Enemy, Tower, PlayerState, GameWave } from './types';
+import { useGame } from '../../contexts/GameContext';
 
 // --- Game Configuration - Modify these to change game balance/rules ---
 const GAME_WIDTH = 600;
 const GAME_HEIGHT = 400;
-const INITIAL_CURRENCY = 100;
+const INITIAL_CURRENCY = 150;
 const INITIAL_LIVES = 100; // Increased initial lives for easier testing
 const ENEMY_SIZE = 20;
 const TOWER_SIZE = 30;
@@ -26,49 +27,55 @@ const ENEMY_PATH: { x: number; y: number }[] = [
 
 // Define Tower Types - Add more types or modify existing ones here
 const TOWER_TYPES = {
-  basicCannon: {
+  housecat: {
     cost: 50,
     damage: 10,
     range: 100, // pixels
     attackSpeed: 1000, // ms per attack (1 attack per second)
-    color: 'blue',
-    projectileColor: 'lightblue',
-    displayName: "Cannon"
+    color: '#FF8C69', // Salmon/orange cat color
+    projectileColor: '#FFB347', // Peach paw swipe
+    displayName: "House Cat"
   },
-  // Example for another tower type:
-  // slowCannon: {
-  //   cost: 75,
-  //   damage: 5,
-  //   range: 120,
-  //   attackSpeed: 1500,
-  //   color: 'purple',
-  //   projectileColor: 'plum',
-  //   slowsEnemies: true // custom property you might implement
-  // },
+  siameseCat: {
+    cost: 75,
+    damage: 8,
+    range: 140,
+    attackSpeed: 1200,
+    color: '#D2B48C', // Tan/cream color
+    projectileColor: '#F5DEB3', // Wheat colored pounce
+    displayName: "Siamese Cat"
+  },
 };
 
 // Define Enemy Types - Add more types or modify existing ones here
 const ENEMY_TYPES = {
-  runner: {
+  fieldMouse: {
     health: 50,
     speed: 1, // Adjusted speed for easier observation during testing
-    reward: 5,
-    color: 'red'
+    reward: 15, // Increased from 5 to 15
+    color: '#8B4513' // Saddle brown
   },
-  brute: {
+  fatRat: {
     health: 150,
     speed: 0.5, // Adjusted speed
-    reward: 10,
-    color: 'darkred'
+    reward: 25, // Increased from 10 to 25
+    color: '#696969' // Dim gray
+  },
+  speedyMouse: {
+    health: 30,
+    speed: 1.8, // Fast but weak
+    reward: 20, // Increased from 8 to 20
+    color: '#A0522D' // Sienna brown
   },
 };
 
 // Define Game Waves - Add more waves or modify enemy compositions
 const GAME_WAVES: GameWave[] = [
-  { waveNumber: 1, enemies: [{ type: 'runner', count: 3, spawnDelay: 1500 }] }, // Reduced count for faster testing
-  { waveNumber: 2, enemies: [{ type: 'runner', count: 5, spawnDelay: 1200 }] },
-  { waveNumber: 3, enemies: [{ type: 'runner', count: 3, spawnDelay: 1000 }, { type: 'brute', count: 1, spawnDelay: 2500 }] },
-  { waveNumber: 4, enemies: [{ type: 'brute', count: 2, spawnDelay: 2000 }, { type: 'runner', count: 3, spawnDelay: 800 }] },
+  { waveNumber: 1, enemies: [{ type: 'fieldMouse', count: 3, spawnDelay: 1500 }] }, // Easy start
+  { waveNumber: 2, enemies: [{ type: 'fieldMouse', count: 5, spawnDelay: 1200 }] }, // More mice
+  { waveNumber: 3, enemies: [{ type: 'fieldMouse', count: 6, spawnDelay: 1000 }, { type: 'fatRat', count: 2, spawnDelay: 2000 }] }, // Increased counts
+  { waveNumber: 4, enemies: [{ type: 'speedyMouse', count: 6, spawnDelay: 700 }, { type: 'fieldMouse', count: 4, spawnDelay: 1000 }, { type: 'fatRat', count: 1, spawnDelay: 2500 }] }, // Mixed challenge
+  { waveNumber: 5, enemies: [{ type: 'fatRat', count: 3, spawnDelay: 1800 }, { type: 'speedyMouse', count: 5, spawnDelay: 500 }, { type: 'fieldMouse', count: 4, spawnDelay: 900 }] }, // Final challenge
 ];
 // --- End Game Configuration ---
 
@@ -78,6 +85,8 @@ interface TowerTycoonGameProps {
 }
 
 const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) => {
+  const { updateBoothState } = useGame();
+
   const [playerState, setPlayerState] = useState<PlayerState>({ currency: INITIAL_CURRENCY, lives: INITIAL_LIVES });
   const [towers, setTowers] = useState<Tower[]>([]);
   const [enemies, setEnemies] = useState<Enemy[]>([]);
@@ -179,6 +188,14 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameActive, gameOver, victory]);
+
+  // Effect to call updateBoothState when victory is achieved
+  useEffect(() => {
+    if (victory) {
+      console.log(`[TowerTycoonGame] Victory for booth ${boothId}! Marking as played.`);
+      updateBoothState(boothId, { gamePlayed: true });
+    }
+  }, [victory, boothId, updateBoothState]);
 
  const startWaveLogic = useCallback(() => {
     // currentWaveNumber is the 0-indexed wave we are trying to start
@@ -514,7 +531,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
     if (!placingTowerType || !gameAreaRef.current || !gameActiveRef.current) return;
     const towerTypeDetails = TOWER_TYPES[placingTowerType as keyof typeof TOWER_TYPES];
     if (!towerTypeDetails || playerState.currency < towerTypeDetails.cost) {
-      alert('Not enough currency or invalid tower type!');
+      alert('Not enough fish treats or invalid cat type!');
       setPlacingTowerType(null);
       return;
     }
@@ -537,7 +554,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
 
         if (towerRect.x < segmentMaxX && towerRect.x + towerRect.width > segmentMinX &&
             towerRect.y < segmentMaxY && towerRect.y + towerRect.height > segmentMinY) {
-            alert("Cannot place tower too close to the path!");
+            alert("Cannot place cat too close to the mouse path!");
             setPlacingTowerType(null);
             return;
         }
@@ -545,7 +562,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
     for (const existingTower of towers) {
         const distSq = Math.pow(existingTower.x - towerX, 2) + Math.pow(existingTower.y - towerY, 2);
         if (distSq < Math.pow(TOWER_SIZE * 0.9, 2)) { // Reduced slightly to allow closer packing if desired
-            alert("Cannot place tower on top of another tower!");
+            alert("Cannot place cat on top of another cat!");
             setPlacingTowerType(null);
             return;
         }
@@ -568,11 +585,11 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
 
   const selectTowerToPlace = (type: string) => {
     if (!gameActiveRef.current && currentWaveNumber === 0 && !gameOver && !victory) {
-        alert("Start the game first before placing towers.");
+        alert("Start the game first before placing cats.");
         return;
     }
     if(!gameActiveRef.current && currentWaveNumber > 0 && !gameOver && !victory) {
-        alert("Start the next wave before placing more towers, or game is paused.");
+        alert("Start the next wave before placing more cats, or game is paused.");
         return;
     }
     if (!gameActiveRef.current) return;
@@ -581,7 +598,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
     if (towerDetails && playerState.currency >= towerDetails.cost) {
         setPlacingTowerType(type);
     } else if (towerDetails && playerState.currency < towerDetails.cost) {
-        alert("Not enough currency for this tower!");
+        alert("Not enough fish treats for this cat!");
     }
   };
   
@@ -632,11 +649,11 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
   if (gameOver) {
       return (
           <div className="tower-tycoon-game-modal">
-              <div className="tower-tycoon-game-content game-over-content" style={{ width: `${GAME_WIDTH + 150}px` }}>
-                  <h2>Game Over!</h2>
-                  <p>You ran out of lives.</p>
+              <div className="tower-tycoon-game-content game-over-content" style={{ width: `${GAME_WIDTH + 190 + 25}px` }}>
+                  <h2>Oh No! 🐱</h2>
+                  <p>The mice overwhelmed your defenses!</p>
                   <p>Wave Reached: {currentWaveNumber > 0 ? currentWaveNumber -1 : 0}</p> 
-                  <button onClick={() => resetGame(false)} className="control-button">Play Again</button>
+                  <button onClick={() => resetGame(false)} className="control-button">Try Again</button>
                   <button onClick={handleClose} className="control-button close-button-game">Close Game</button>
               </div>
           </div>
@@ -645,11 +662,11 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
   if (victory) {
     return (
         <div className="tower-tycoon-game-modal">
-            <div className="tower-tycoon-game-content game-victory-content" style={{ width: `${GAME_WIDTH + 150}px` }}>
-                <h2>Victory!</h2>
-                <p>You defeated all waves!</p>
-                <p>Final Lives: {playerState.lives}</p>
-                <p>Final Currency: {playerState.currency}</p>
+            <div className="tower-tycoon-game-content game-victory-content" style={{ width: `${GAME_WIDTH + 190 + 25}px` }}>
+                <h2>Purrfect Victory! 🎉</h2>
+                <p>You and Sofie defeated all the mice!</p>
+                <p>Final Cat Lives: {playerState.lives}</p>
+                <p>Final Fish Treats: {playerState.currency}</p>
                 <button onClick={() => resetGame(false)} className="control-button">Play Again</button>
                 <button onClick={handleClose} className="control-button close-button-game">Close Game</button>
             </div>
@@ -659,9 +676,9 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
 
   return (
     <div className="tower-tycoon-game-modal">
-      <div className="tower-tycoon-game-content" style={{ width: `${GAME_WIDTH + 150}px` }}>
+      <div className="tower-tycoon-game-content" style={{ width: `${GAME_WIDTH + 190 + 25}px` }}>
         <div className="game-header">
-          <h2>Tower Tycoon</h2>
+          <h2>Sofie's Cat Defense</h2>
           <button onClick={handleClose} className="close-button-game">X</button>
         </div>
         
@@ -675,7 +692,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
                 <svg className="path-svg-nobuild" width={GAME_WIDTH} height={GAME_HEIGHT}>
                     <path 
                         d={getPathString(ENEMY_PATH)}
-                        stroke="rgba(255, 0, 0, 0.15)" 
+                        stroke="rgba(255, 223, 0, 0.2)" 
                         strokeWidth={PATH_NO_BUILD_ZONE_WIDTH} 
                         strokeLinecap="butt" /* Changed */
                         strokeLinejoin="miter" /* Changed */
@@ -685,7 +702,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
                 <svg className="path-svg" width={GAME_WIDTH} height={GAME_HEIGHT}>
                     <path 
                         d={getPathString(ENEMY_PATH)}
-                        stroke="#603813" 
+                        stroke="#8B4513" 
                         strokeWidth={PATH_STROKE_WIDTH} 
                         strokeLinecap="butt" /* Changed */
                         strokeLinejoin="miter" /* Changed */
@@ -735,21 +752,21 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
                 })}
 
                 {projectiles.map(p => (
-                    <div key={p.id} className="projectile" style={{left: p.x - 3, top: p.y - 3, backgroundColor: p.color}} />
+                    <div key={p.id} className="projectile" style={{left: p.x - 6, top: p.y - 6, backgroundColor: p.color}} />
                 ))}
             </div>
 
             <div className="game-controls">
-                <h3>Game Info</h3>
-                <p>Currency: {playerState.currency}</p>
-                <p>Lives: {playerState.lives}</p>
+                <h3>🐱 Game Info 🐱</h3>
+                <p>Fish Treats: {playerState.currency}</p>
+                <p>Cat Lives: {playerState.lives}</p>
                 <p>Wave: {gameActive || victory || gameOver ? currentWaveNumber + 1 : currentWaveNumber > 0 ? currentWaveNumber +1 : 0} / {GAME_WAVES.length}</p>
                 
                 <button onClick={handleStartNextWave} disabled={gameActive && !gameOver && !victory}>
-                  {gameOver || victory ? "Play Again" : gameActive ? "Wave in Progress" : currentWaveNumber >= GAME_WAVES.length ? "VICTORY!" : `Start Wave ${currentWaveNumber + 1}`}
+                  {gameOver || victory ? "Play Again" : gameActive ? "Mice Incoming..." : currentWaveNumber >= GAME_WAVES.length ? "PURRFECT!" : `Start Mouse Wave ${currentWaveNumber + 1}`}
                 </button>
                 
-                <h4>Available Towers:</h4>
+                <h4>🐾 Available Cats 🐾</h4>
                 {Object.entries(TOWER_TYPES).map(([typeKey, details]) => (
                     <button 
                         key={typeKey} 
@@ -763,7 +780,7 @@ const TowerTycoonGame: React.FC<TowerTycoonGameProps> = ({ boothId, onClose }) =
                     </button>
                 ))}
                 <p className="placing-tower-info">
-                    {placingTowerType ? `Placing: ${TOWER_TYPES[placingTowerType as keyof typeof TOWER_TYPES]?.displayName}.` : (currentWaveNumber === 0 ? 'Start game to place towers.' : (!gameActiveRef.current && !victory && !gameOver ? 'Start next wave to place towers.': 'Select a tower to place.')) }
+                    {placingTowerType ? `Placing: ${TOWER_TYPES[placingTowerType as keyof typeof TOWER_TYPES]?.displayName}.` : (currentWaveNumber === 0 ? 'Start game to place cats.' : (!gameActiveRef.current && !victory && !gameOver ? 'Start next wave to place cats.': 'Select a cat to place.')) }
                 </p>
             </div>
         </div>

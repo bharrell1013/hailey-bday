@@ -5,8 +5,9 @@ import DialogueBox from './DialogueBox';
 import MemoryGame from './MemoryGame';
 import RythmGame from './RythmGame';
 import WhackABfGame from './WhackABfGame';
-import TowerTycoonGame from './TowerTycoonGame/TowerTycoonGame'; // Added import
-import { useGame, Direction, Position } from '../contexts/GameContext';
+import TowerTycoonGame from './TowerTycoonGame/TowerTycoonGame';
+import ObjectiveTracker from './ObjectiveTracker'; // Import new tracker
+import { useGame, Direction, Position, MiniGame } from '../contexts/GameContext';
 import { 
   booths, 
   junimoDefinitions,
@@ -127,7 +128,9 @@ const Fairground: React.FC<FairgroundProps> = () => {
     setFinalSceneActive, // Added from GameContext, will be used soon
     completeAllObjectives, // Added for dev button
     gameCompleted, // Added from GameContext
-    resetGameForPlayAgain // Added from GameContext
+    resetGameForPlayAgain, // Added from GameContext
+    boothStates,
+    setActiveMiniGame // Destructure setActiveMiniGame
   } = useGame();
   
   const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
@@ -933,28 +936,30 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // --- Mini Game Handling ---
   const handleOpenMiniGame = useCallback((boothId: string) => {
     const booth = booths[boothId as keyof typeof booths]; 
-    if (!booth) {
-      console.error(`Booth with id ${boothId} not found.`);
+    if (!booth || !booth.miniGameType) { // Ensure booth and miniGameType exist
+      console.error(`Booth with id ${boothId} not found or has no miniGameType.`);
+      setActiveMiniGame(null); // Ensure it's reset if booth is invalid
       return;
     }
     
-    setCurrentGameBoothId(boothId); // Set the current game ID first
+    // Set the active minigame in the context
+    setActiveMiniGame({ type: booth.miniGameType, boothId: booth.id });
+    
+    setCurrentGameBoothId(boothId); 
 
-    // Explicitly set other game flags based on the selected game type
     setIsMemoryGameOpen(booth.miniGameType === 'MemoryGame'); 
     setIsRythmGameOpen(booth.miniGameType === 'RythmGame');
     setIsWhackABfGameOpen(booth.miniGameType === 'whackABF');
-    // TowerTycoonGame visibility is handled by its specific condition using currentGameBoothId and booth type
 
-  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen]);
+  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setActiveMiniGame]);
 
   const handleCloseMiniGame = useCallback(() => {
+    setActiveMiniGame(null); // Reset the active minigame in the context
     setCurrentGameBoothId(null);
-    // Always ensure all boolean flags are false on close
     setIsMemoryGameOpen(false);
     setIsRythmGameOpen(false);
     setIsWhackABfGameOpen(false);
-  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen]);
+  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setActiveMiniGame]);
 
   // Create booth elements from the game data
   const boothElements = useMemo(() => Object.values(booths).map((booth) => (
@@ -1027,7 +1032,8 @@ const Fairground: React.FC<FairgroundProps> = () => {
         [characters.levi.id]: { x: TS_X + TS_WIDTH / 2 - 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 }, // Levi (left-ish, adjusted further)
         [characters.megumi.id]: { x: TS_X + TS_WIDTH / 2 + 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },    // Megumi (right-ish, adjusted further)
         [characters.bakugo.id]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 110 - NPC_HEIGHT / 2 },   // Bakugo (top-center of arc, adjusted further)
-        [characters.mimikyu.id]: { x: TS_X + TS_WIDTH / 2 - 150 - NPC_WIDTH /2, y: TS_Y + TS_HEIGHT /2 -0 - NPC_HEIGHT /2} // Mimikyu far left middle
+        [characters.mimikyu.id]: { x: TS_X + TS_WIDTH / 2 - 150 - NPC_WIDTH /2, y: TS_Y + TS_HEIGHT /2 -0 - NPC_HEIGHT /2}, // Mimikyu far left middle
+        [characters.sofie.id]: { x: TS_X + TS_WIDTH / 2 + 150 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 } // Sofie far right middle
       };
 
       // Add "ME_NPC_ID"
@@ -1189,20 +1195,32 @@ const Fairground: React.FC<FairgroundProps> = () => {
   };
 
   // Booth indicators on minimap
-  const boothIndicators = useMemo(() => Object.values(booths).map((booth) => (
-    <div
-      key={`minimap-${booth.id}`}
-      style={{
-        position: 'absolute',
-        top: `${booth.position.y * minimapScale}px`,
-        left: `${booth.position.x * minimapScale}px`,
-        width: '4px',
-        height: '4px',
-        backgroundColor: '#8B4513',
-        transform: 'translate(-50%, -50%)',
-      }}
-    />
-  )), [booths]);
+  const boothIndicators = useMemo(() => Object.values(booths).map((booth) => {
+    const isCompleted = boothStates[booth.id]?.gamePlayed || false;
+    return (
+      <div
+        key={`minimap-${booth.id}`}
+        style={{
+          position: 'absolute',
+          top: `${booth.position.y * minimapScale}px`,
+          left: `${booth.position.x * minimapScale}px`,
+          width: '8px', // Increased size for checkmark visibility
+          height: '8px',
+          backgroundColor: isCompleted ? '#00FF00' : '#8B4513', // Green if completed (using hex)
+          borderRadius: isCompleted ? '0' : '50%', // Square for check, circle otherwise
+          transform: 'translate(-50%, -50%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'white',
+          fontSize: '6px',
+          zIndex: 3, // Added zIndex for booth indicators
+        }}
+      >
+        {isCompleted ? '✔' : ''}
+      </div>
+    );
+  }), [booths, boothStates, minimapScale]);
 
   return (
     <div className="fairground" style={fairgroundStyle}>
@@ -1319,9 +1337,9 @@ const Fairground: React.FC<FairgroundProps> = () => {
               left: `${TS_X * minimapScale}px`,
               width: `${TS_WIDTH * minimapScale}px`,
               height: `${TS_HEIGHT * minimapScale}px`,
-              backgroundColor: 'rgba(128, 128, 128, 0.7)', // Grey stone color with some transparency
-              border: '1px solid #5A5A5A', // Darker border for definition
-              zIndex: 2, // Above paths but below player/booths
+              backgroundColor: 'rgb(128, 128, 128)', // Made opaque
+              border: '1px solid #5A5A5A', 
+              zIndex: 2, 
             }}
           />
           {/* Booth indicators */}
@@ -1334,6 +1352,9 @@ const Fairground: React.FC<FairgroundProps> = () => {
           <div style={playerIndicatorStyle}></div>
         </div>
       </div>
+
+      {/* NEW Objective Tracker */}
+      <ObjectiveTracker />
       
       {/* Dialogue Box */}
       <DialogueBox />
@@ -1389,8 +1410,6 @@ const Fairground: React.FC<FairgroundProps> = () => {
         Position: x={playerPosition.x.toFixed(0)}, y={playerPosition.y.toFixed(0)}
         <br />
         Camera: x={cameraPosition.x.toFixed(0)}, y={cameraPosition.y.toFixed(0)}
-        <br />
-        Junimos Found: {junimosFound.length}/{junimoDefinitions.length} {/* Use junimoDefinitions for total count */}
         <br /> {/* Dev Button */} 
         <button 
           onClick={completeAllObjectives} 
@@ -1400,11 +1419,6 @@ const Fairground: React.FC<FairgroundProps> = () => {
         </button>
       </div>
       
-      {/* Controls help */}
-      <div style={{ position: 'absolute', top: '10px', right: '10px', color: 'white', backgroundColor: 'rgba(0,0,0,0.5)', padding: '5px', zIndex: 100 }}>
-        Controls: WASD or Arrow Keys to move
-      </div>
-
       {/* Add some CSS animations and modal styles */}
       <style>
         {`
