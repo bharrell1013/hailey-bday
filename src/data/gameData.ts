@@ -192,12 +192,19 @@ export const characters: Record<string, Character> = {
   // Placeholder for "Me" NPC for the final scene
   me_npc: {
     id: 'me_npc',
-    name: 'Me', // Your name or a nickname
-    spriteFile: 'me_placeholder_sprite.png', // Placeholder sprite, create this asset
-    portraitFile: 'me_placeholder_portrait.png', // Placeholder portrait, create this asset
+    name: 'Bailey', // Your name or a nickname
+    spriteFile: 'char6.png', // Placeholder sprite, create this asset
+    portraitFile: 'char6.png', // Placeholder portrait, create this asset
     dialogues: {
       greeting: ["Hey! You made it!"], // Initial greeting in town square
-      finalDialogue: ["I love you <3"] // Triggered by interaction when conditions are met
+      finalDialogue: [
+        "I love you so much, Hailey.",
+        "You're the best thing that has ever happened to me.",
+        "Every time I see you, my whole world lights up.",
+        "I laugh harder with you than I ever have with anyone.",
+        "You make me incredibly happy, and I'm so grateful to have you in my life.",
+        "<3"
+      ] // Triggered by interaction when conditions are met
     }
   },
   // You can add more characters following the same structure

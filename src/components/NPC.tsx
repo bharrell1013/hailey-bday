@@ -80,15 +80,17 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
     if (isPlayerClose) {
       let dialogueLinesToShow: string[] | undefined = undefined;
       let dialogueType = 'greeting';
+      let onDialogueEndCallback: (() => void) | undefined = undefined;
 
       // Special handling for ME_NPC_ID in the final scene
       if (finalSceneActive && characterId === ME_NPC_ID_INTERNAL) {
         if (character.dialogues.finalDialogue && character.dialogues.finalDialogue.length > 0) {
           dialogueLinesToShow = character.dialogues.finalDialogue;
           dialogueType = 'finalMeNPC';
-          // Call setGameCompleted after this dialogue is shown
-          // We'll do this by passing a callback to showDialogue if possible, or setting a flag
-          // For now, let's assume showDialogue is synchronous for simplicity here, or we handle it in DialogueContext
+          onDialogueEndCallback = () => {
+            setGameCompleted(true);
+            console.log("ME_NPC final dialogue completed, game marked as completed.");
+          };
         } else {
           // Fallback if finalDialogue is missing for some reason
           dialogueLinesToShow = character.dialogues.greeting;
@@ -104,7 +106,7 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
           if (dialogueStage < 1) {
             dialogueLinesToShow = character.dialogues.gameWin;
             dialogueType = 'gameWinFirstTime';
-            updateBoothState(npcBoothId, { characterDialogueStage: 1 });
+            onDialogueEndCallback = () => updateBoothState(npcBoothId, { characterDialogueStage: 1 });
           } else {
             dialogueLinesToShow = character.dialogues.greeting;
             dialogueType = 'greetingAfterWin';
@@ -127,18 +129,9 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
       }
       
       if (dialogueLinesToShow && dialogueLinesToShow.length > 0) {
-        const randomIndex = Math.floor(Math.random() * dialogueLinesToShow.length);
-        showDialogue(character.name, [dialogueLinesToShow[randomIndex]]); 
-        console.log(`NPC ${character.name} (Booth: ${npcBoothId || 'N/A'}) clicked. FinalScene: ${finalSceneActive}. Dialogue type: ${dialogueType}, Stage: ${boothStates[npcBoothId || '']?.characterDialogueStage}`);
-        
-        // If this was ME_NPC's final dialogue, trigger game completed state
-        if (dialogueType === 'finalMeNPC') {
-          // Optionally add a small delay before setting game completed to allow dialogue to be read
-          setTimeout(() => {
-            setGameCompleted(true);
-            console.log("ME_NPC final dialogue shown, game marked as completed.");
-          }, 500); // 0.5 second delay, adjust as needed
-        }
+        // Always show all lines sequentially now
+        showDialogue(character.name, dialogueLinesToShow, onDialogueEndCallback); 
+        console.log(`NPC ${character.name} (Booth: ${npcBoothId || 'N/A'}) clicked. FinalScene: ${finalSceneActive}. Dialogue type: ${dialogueType}, Lines: ${dialogueLinesToShow.length}`);
       } else {
         // Absolute fallback if no dialogues are defined at all for the character (should not happen with good data)
         showDialogue(character.name, ["..."]); // Show ellipsis if no lines found

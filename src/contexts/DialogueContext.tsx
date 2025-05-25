@@ -5,11 +5,12 @@ export type Dialogue = {
   textLines: string[];
   currentLine: number;
   isVisible: boolean;
+  onDialogueEnd?: () => void;
 };
 
 type DialogueContextType = {
   dialogue: Dialogue;
-  showDialogue: (speaker: string, textLines: string[]) => void;
+  showDialogue: (speaker: string, textLines: string[], onDialogueEnd?: () => void) => void;
   hideDialogue: () => void;
   advanceDialogue: () => void;
 };
@@ -21,6 +22,7 @@ const DialogueContext = createContext<DialogueContextType>({
     textLines: [],
     currentLine: 0,
     isVisible: false,
+    onDialogueEnd: undefined,
   },
   showDialogue: () => {},
   hideDialogue: () => {},
@@ -34,31 +36,43 @@ export const DialogueProvider = ({ children }: { children: ReactNode }) => {
     textLines: [],
     currentLine: 0,
     isVisible: false,
+    onDialogueEnd: undefined,
   });
 
-  const showDialogue = (speaker: string, textLines: string[]) => {
+  const showDialogue = (speaker: string, textLines: string[], onDialogueEnd?: () => void) => {
     setDialogue({
       speaker,
       textLines,
       currentLine: 0,
       isVisible: true,
+      onDialogueEnd,
     });
   };
 
   const hideDialogue = () => {
-    setDialogue((prev) => ({
-      ...prev,
-      isVisible: false,
-    }));
+    setDialogue((prev) => {
+      if (prev.isVisible && prev.onDialogueEnd) {
+        prev.onDialogueEnd();
+      }
+      return {
+        ...prev,
+        isVisible: false,
+        onDialogueEnd: undefined,
+      };
+    });
   };
 
   const advanceDialogue = () => {
     setDialogue((prev) => {
       // If we're at the last line, hide the dialogue
       if (prev.currentLine >= prev.textLines.length - 1) {
+        if (prev.onDialogueEnd) {
+          prev.onDialogueEnd();
+        }
         return {
           ...prev,
           isVisible: false,
+          onDialogueEnd: undefined,
         };
       }
       
