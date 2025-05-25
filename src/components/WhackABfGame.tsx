@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './WhackABfGame.css';
 import { useGame } from '../contexts/GameContext'; // Corrected import path
+import flowerDanceAudio from '../assets/audio/09. Flower Dance.mp3'; // Import the new audio file
 
 // Update image paths to use public directory
 const bailey1 = '/assets/whack-a-bf/bailey1.png';
@@ -47,11 +48,23 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
   });
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
 
-  const { updateBoothState } = useGame(); // Get updateBoothState from context
+  const { updateBoothState, playBackgroundMusic, pauseBackgroundMusic, isBackgroundMusicPlaying } = useGame();
+  const wasMainBgMusicPlaying = useRef(false);
+  const gameAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const gameTimerRef = useRef<NodeJS.Timeout | null>(null);
   const moleActivationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const activeMoleTimeoutsRef = useRef<Map<number, NodeJS.Timeout>>(new Map());
+
+  // Initialize game audio element
+  useEffect(() => {
+    gameAudioRef.current = new Audio(flowerDanceAudio);
+    gameAudioRef.current.loop = true;
+    return () => {
+      gameAudioRef.current?.pause();
+      gameAudioRef.current = null;
+    };
+  }, []);
 
   const activateRandomMole = useCallback(() => {
     const availableMoles = moles.filter(mole => !mole.isActive);
@@ -101,7 +114,27 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     setMoles(initializeMoles());
     setGameState('playing');
     setIsNewHighScore(false);
+
+    wasMainBgMusicPlaying.current = isBackgroundMusicPlaying;
+    if (wasMainBgMusicPlaying.current) {
+      console.log("[WhackABfGame] Main background music was playing. Pausing it.");
+      pauseBackgroundMusic();
+    }
+    gameAudioRef.current?.play().catch(e => console.error("Error playing WhackABf game audio:", e));
+    console.log("[WhackABfGame] Started Flower Dance audio.");
   };
+
+  const stopGameMusic = useCallback(() => {
+    if (gameAudioRef.current) {
+      gameAudioRef.current.pause();
+      gameAudioRef.current.currentTime = 0;
+      console.log("[WhackABfGame] Stopped Flower Dance audio.");
+    }
+    if (wasMainBgMusicPlaying.current) {
+      console.log("[WhackABfGame] Main background music was playing. Resuming it.");
+      playBackgroundMusic();
+    }
+  }, [playBackgroundMusic]); // pauseBackgroundMusic is not needed here as we only resume main BG
 
   const stopGame = useCallback((isTimeUp: boolean = true) => {
     setGameState('gameOver');
@@ -109,6 +142,8 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     if (moleActivationTimerRef.current) clearInterval(moleActivationTimerRef.current);
     activeMoleTimeoutsRef.current.forEach(timeoutId => clearTimeout(timeoutId));
     activeMoleTimeoutsRef.current.clear();
+
+    stopGameMusic(); // Stop game-specific music and resume main BG if needed
 
     if (isTimeUp) {
         const currentFinalScore = score;
@@ -121,7 +156,7 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
         updateBoothState(boothId, { gamePlayed: true });
         console.log(`[WhackABfGame] Game over for booth ${boothId}. Marked as played.`);
     }
-  }, [score, highScore, boothId, updateBoothState]);
+  }, [score, highScore, boothId, updateBoothState, stopGameMusic]);
 
   useEffect(() => {
     if (gameState === 'playing') {
@@ -156,6 +191,14 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     };
   }, [gameState, scheduleNextMole]);
 
+  // Cleanup on unmount - ensure game music is stopped and main BG music is potentially resumed
+  useEffect(() => {
+    return () => {
+        console.log("[WhackABfGame] Unmounting. Performing cleanup.");
+        stopGameMusic();
+    };
+  }, [stopGameMusic]);
+
   const handleMoleWhack = (moleId: number) => {
     if (gameState !== 'playing') return;
 
@@ -181,13 +224,15 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
   };
 
   const handleClose = () => {
-    stopGame(false); // Game didn't end due to time up, so don't update high score based on current score
+    if (gameState === 'playing' || gameState === 'gameOver') { // Ensure game is actually running or over to stop
+        stopGame(false); 
+    }
     onClose();
   };
 
   const resetGame = () => {
-    stopGame(false); // Stop current game processes
-    startGame();     // Start a new game
+    stopGame(false); // Stop current game processes, including its music.
+    startGame();     // Start a new game, which will start its own music.
   };
 
   console.log('[WhackABfGame] Rendering with moles state:', moles);
