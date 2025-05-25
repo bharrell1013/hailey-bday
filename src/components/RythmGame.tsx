@@ -61,7 +61,8 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
   const [isNewHighScore, setIsNewHighScore] = useState<boolean>(false);
   const [selectedMidiTrackIndex, setSelectedMidiTrackIndex] = useState<number | null>(null);
 
-  const { updateBoothState } = useGame(); // Get updateBoothState from context
+  const { updateBoothState, pauseBackgroundMusic, playBackgroundMusic, isBackgroundMusicPlaying: wasBgMusicPlayingInitially } = useGame(); // Get background music controls
+  const wasBgMusicPlayingWhenGameStarted = useRef(false); // To track initial state
 
   const gameContainerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Tone.Player | null>(null);
@@ -69,9 +70,41 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
   const gameLoopRef = useRef<number | null>(null);
   const gameEndTimeoutRef = useRef<number | null>(null); // Ref for game end schedule timeout
 
+  // Ref for processEndOfGame to break useEffect dependency cycle
+  const processEndOfGameRef = useRef<() => void>(() => {});
+
+  const handleCloseCleanup = useCallback(() => {
+    // This function will be called by the close button
+    // It ensures music resumes if it was playing
+    if (wasBgMusicPlayingWhenGameStarted.current) {
+        console.log("Modal closed, attempting to resume background music because it was playing.");
+        playBackgroundMusic();
+    } else {
+        console.log("Modal closed, background music was not playing initially or state unclear, not resuming.");
+    }
+    // It also explicitly stops Tone.Transport and player if they are running
+    // which might happen if the game is closed while paused or even playing.
+    if (Tone.Transport.state !== 'stopped') {
+        Tone.Transport.stop();
+        playerRef.current?.stop();
+        Tone.Transport.position = 0;
+        console.log("Transport and player stopped due to modal close.");
+    }
+    if (gameLoopRef.current) {
+        cancelAnimationFrame(gameLoopRef.current);
+        gameLoopRef.current = null;
+    }
+    if (gameEndTimeoutRef.current) {
+        Tone.Transport.clear(gameEndTimeoutRef.current);
+        gameEndTimeoutRef.current = null;
+    }
+    onClose(); // Call the original onClose prop
+  }, [onClose, playBackgroundMusic]);
+
   // --- Audio and MIDI Loading ---
   const loadSong = useCallback(async (song: Song) => {
     setGameState('loading');
+    wasBgMusicPlayingWhenGameStarted.current = wasBgMusicPlayingInitially; // Store initial state
     setNotes([]);
     setActiveNotes([]);
     setScore(0);
@@ -136,8 +169,12 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
         setCurrentSong(null);
         setSelectedMidiTrackIndex(null);
         midiDataRef.current = null;
+        if (wasBgMusicPlayingWhenGameStarted.current) {
+            console.log("Error loading song, resuming background music.");
+            playBackgroundMusic(); // Resume if loading failed and it was playing
+        }
     }
-  }, [boothId]);
+  }, [wasBgMusicPlayingInitially, pauseBackgroundMusic, playBackgroundMusic]);
 
   const selectTrack = useCallback((trackIndex: number) => {
     if (!currentSong || !midiDataRef.current || !midiDataRef.current.tracks[trackIndex]) {
@@ -350,31 +387,50 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
 
   // Function to process score and high score logic (moved up)
   const processEndOfGame = useCallback(() => {
-      if (playerRef.current && currentSong && selectedMidiTrackIndex !== null) { // Ensure track context exists
-          const currentFinalScore = score;
-          console.log(`Processing end of game. Song: ${currentSong.title}, Track: ${selectedMidiTrackIndex}, Final score: ${currentFinalScore}, Current High Score for track: ${highScore}`);
-          if (highScore === null || currentFinalScore > highScore) {
-              if (!isNewHighScore) { 
-                  console.log(`New high score detected for track ${selectedMidiTrackIndex}: ${currentFinalScore}`);
-                  setIsNewHighScore(true);
-                  setHighScore(currentFinalScore);
-                  // Save high score for this specific song and track
-                  localStorage.setItem(`rythmGameHighScore_${boothId}_${currentSong.id}_${selectedMidiTrackIndex}`, currentFinalScore.toString());
-                  console.log(`Saved new high score for ${currentSong.title} - Track ${selectedMidiTrackIndex}: ${currentFinalScore}`);
-              }
-          } else {
-              setIsNewHighScore(false); 
-          }
-     }
-  }, [score, highScore, isNewHighScore, boothId, currentSong, selectedMidiTrackIndex]);
+    if (!currentSong || selectedMidiTrackIndex === null) {
+        console.log("processEndOfGame: No current song or track index, cannot process.");
+        // Attempt to resume background music if it was playing, as game might be ending unexpectedly
+        if (wasBgMusicPlayingWhenGameStarted.current) {
+            console.log("processEndOfGame: Resuming background music due to unexpected end/no song context.");
+            playBackgroundMusic();
+        }
+        return; // Exit if no song context
+    }
 
-  // --- Start/Stop Game Loop Effect (Now after processEndOfGame) ---
+    const currentFinalScore = score;
+    updateBoothState(boothId, { gamePlayed: true });
+    console.log(`Processing end of game. Song: ${currentSong.title}, Track: ${selectedMidiTrackIndex}, Final score: ${currentFinalScore}, Current High Score for track: ${highScore}`);
+    
+    if (highScore === null || currentFinalScore > highScore) {
+        console.log(`New high score detected for track ${selectedMidiTrackIndex}: ${currentFinalScore}`);
+        setIsNewHighScore(true);
+        setHighScore(currentFinalScore); // Update state first
+        localStorage.setItem(`rythmGameHighScore_${boothId}_${currentSong.id}_${selectedMidiTrackIndex}`, currentFinalScore.toString());
+        console.log(`Saved new high score for ${currentSong.title} - Track ${selectedMidiTrackIndex}: ${currentFinalScore}`);
+    } else {
+        setIsNewHighScore(false);
+    }
+
+    // Resume background music if it was playing
+    if (wasBgMusicPlayingWhenGameStarted.current) {
+        console.log("processEndOfGame: Game finished, resuming background music.");
+        playBackgroundMusic();
+    } else {
+        console.log("processEndOfGame: Game finished, background music was not playing or state unclear.");
+    }
+  }, [score, highScore, boothId, currentSong, selectedMidiTrackIndex, updateBoothState, playBackgroundMusic, wasBgMusicPlayingWhenGameStarted]); // isNewHighScore removed as it's set inside
+
+  // Update the ref whenever processEndOfGame changes
+  useEffect(() => {
+    processEndOfGameRef.current = processEndOfGame;
+  }, [processEndOfGame]);
+
+  // Main GameState Effect
   useEffect(() => {
     console.log(`[GameState Effect] Running for gameState: ${gameState}, Transport state: ${Tone.Transport.state}`);
     if (gameState === 'playing') {
-        const wasPaused = Tone.Transport.state === 'paused'; // Check *before* any operations
-        const pausedTime = Tone.Transport.seconds; // Get paused time if applicable
-
+        const wasPaused = Tone.Transport.state === 'paused';
+        const pausedTime = Tone.Transport.seconds;
         if (wasPaused) {
             console.log("[GameState Effect] Resuming transport from paused state at time:", pausedTime);
             // Ensure player is explicitly started from the paused time if it was also paused/stopped
@@ -424,7 +480,8 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
         }
         // Process scores only when finishing
         if (gameState === 'finished') {
-            processEndOfGame();
+            console.log("[GameState Effect] Game is finished, calling processEndOfGameRef.current()");
+            processEndOfGameRef.current(); // Call the ref here
         }
          // Reset visual game time display only when idle
         if (gameState === 'idle') {
@@ -439,7 +496,7 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
        if (gameLoopRef.current) {
             cancelAnimationFrame(gameLoopRef.current);
             gameLoopRef.current = null;
-            console.log("Cancelled game loop in cleanup.");
+            console.log("Cancelled game loop in main gameState effect cleanup.");
        }
        // We generally don't need to stop transport in cleanup if state transitions handle it,
        // UNLESS the component unmounts completely mid-game.
@@ -450,7 +507,7 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
        if (gameEndTimeoutRef.current) {
            Tone.Transport.clear(gameEndTimeoutRef.current);
            gameEndTimeoutRef.current = null;
-           console.log("Cleared game end schedule in cleanup.");
+           console.log("Cleared game end schedule in main gameState effect cleanup.");
        }
     };
   }, [gameState, gameLoop]); // MODIFIED Dependency: Removed processEndOfGame
@@ -459,6 +516,8 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
       // Can only start if a song and track are selected, and game is idle or finished
       if (currentSong && selectedMidiTrackIndex !== null && (gameState === 'idle' || gameState === 'finished')) {
            console.log(`[startGame] Current song: ${currentSong.title}, Track: ${selectedMidiTrackIndex}. Current state: ${gameState}, Transport state: ${Tone.Transport.state}. Resetting and setting state to playing...`);
+           pauseBackgroundMusic(); // Pause background music
+           wasBgMusicPlayingWhenGameStarted.current = wasBgMusicPlayingInitially; // Store initial state
            
             setScore(0);
             setCombo(0);
@@ -505,14 +564,21 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
         // Manually stopping the game
         if (gameState === 'playing' || gameState === 'paused') {
             console.log(`[stopGame] Current state: ${gameState}, Transport state: ${Tone.Transport.state}. Setting state to finished...`);
-            // Clear any scheduled end event
-             if (gameEndTimeoutRef.current) {
+            // Music resumption is handled by processEndOfGame or the useEffect for 'finished' state
+            // However, we ensure wasBgMusicPlayingWhenGameStarted is still accurate for processEndOfGame.
+            // No need to call playBackgroundMusic directly here if setGameState('finished') triggers it.
+
+            if (gameEndTimeoutRef.current) {
                 Tone.Transport.clear(gameEndTimeoutRef.current);
                 gameEndTimeoutRef.current = null;
                 console.log("Cleared game end schedule due to manual stop.");
             }
-            setGameState('finished'); // Triggers useEffect to stop transport and process score
-            processEndOfGame(); // Process score immediately on manual stop
+            setGameState('finished');
+            // processEndOfGame(); // processEndOfGame is now called in useEffect for 'finished' state if not already handled by natural song end.
+            // The useEffect for 'finished' state will call processEndOfGame.
+            // If processEndOfGame itself handles music resumption, that's fine.
+            // The crucial part is that by setting state to 'finished', the game loop stops,
+            // Tone.Transport stops (via useEffect for gameState), and then scores are processed.
             console.log('[stopGame] Set state to finished. Transport should stop via useEffect.');
         }
    };
@@ -569,27 +635,16 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
 
   useEffect(() => {
     if (gameState === 'finished') {
-      console.log(`[RythmGame] Game finished for booth ${boothId}. Marked as played.`);
+      console.log(`[RythmGame] Game finished for booth ${boothId}. Marked as played (via separate useEffect).`);
       updateBoothState(boothId, { gamePlayed: true });
-
-      // Update high score logic (already present, but good to confirm it runs on 'finished')
-      if (currentSong && selectedMidiTrackIndex !== null) {
-        const highScoreKey = `rythmGameHighScore_${boothId}_${currentSong.id}_${selectedMidiTrackIndex}`;
-        if (highScore === null || score > highScore) {
-          console.log("New high score!", score, "Saving to:", highScoreKey);
-          setHighScore(score);
-          localStorage.setItem(highScoreKey, score.toString());
-          setIsNewHighScore(true);
-        }
-      }
     }
-  }, [gameState, boothId, updateBoothState, score, highScore, currentSong, selectedMidiTrackIndex]); // Added dependencies
+  }, [gameState, boothId, updateBoothState]); // Dependencies for this specific task
 
   // --- Render Logic ---
   return (
     <div className="rythm-game-overlay">
       <div className="rythm-game-container" ref={gameContainerRef}>
-        <button className="rythm-game-close-button" onClick={onClose} disabled={gameState === 'playing'}>×</button>
+        <button className="rythm-game-close-button" onClick={handleCloseCleanup} disabled={gameState === 'playing'}>×</button>
         <h2>Rhythm Challenge{currentSong ? `: ${currentSong.title}` : ''}</h2>
 
         {/* --- Song Selection --- */} 
@@ -733,26 +788,6 @@ const RythmGame: React.FC<RythmGameProps> = ({ boothId, onClose }) => {
                  {/* Display high score messages */} 
                  {isNewHighScore && <p className="new-high-score">✨ New High Score! ✨</p>}
                  {highScore !== null && !isNewHighScore && <p>High Score: {highScore}</p>}
-                 {/* Controls after finishing */} 
-                 <div className="game-controls">
-                    <button onClick={startGame}>Play Again</button>
-                    <button onClick={() => { 
-                        setGameState('trackSelection'); 
-                        setSelectedMidiTrackIndex(null); 
-                        setNotes([]); 
-                        setActiveNotes([]);
-                        setHighScore(null); 
-                    }}>Change Track</button>
-                    <button onClick={() => { 
-                        setCurrentSong(null); 
-                        setSelectedMidiTrackIndex(null); 
-                        midiDataRef.current = null; 
-                        setNotes([]);
-                        setActiveNotes([]);
-                        setGameState('idle'); 
-                        setHighScore(null);
-                    }}>Choose Another Song</button>
-                 </div>
              </div>
          )}
 
