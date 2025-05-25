@@ -92,7 +92,7 @@ const ZOOM_FACTOR = 2;
 
 // --- Constants for new dynamic elements ---
 const NUM_TREES = 50; // Increased number of trees
-const NUM_FLOWERS = 150; // Increased number of flowers
+const NUM_FLOWERS = 450; // Significantly increased number of flowers
 const FLOWER_RENDER_WIDTH = 24; // Decreased flower size
 const FLOWER_RENDER_HEIGHT = 24; // Decreased flower size
 const TREE_WIDTH = TREE_SPRITE_BASE_WIDTH; 
@@ -109,6 +109,32 @@ const TS_Y = 850; // UPDATED from 1800, Matching TOWN_SQUARE_Y from gameData.ts
 const TS_WIDTH = 400; // Matching TOWN_SQUARE_WIDTH from gameData.ts
 const TS_HEIGHT = 300; // Matching TOWN_SQUARE_HEIGHT from gameData.ts
 const ME_NPC_ID = 'me_npc'; // ID for your NPC
+
+const STONE_PATH_TEXTURE_INDEX_START = 4; // Assuming the stone path textures start after dirt and gravel (2+2)
+
+// --- Helper: checkCollision (defined at module scope) ---
+const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
+  if (!rect1 || !rect2 || rect1.width === undefined || rect1.height === undefined || rect2.width === undefined || rect2.height === undefined) {
+    // console.warn("Collision check with undefined rect or dimensions", { rect1, rect2 });
+    return false;
+  }
+  return (
+    rect1.x < rect2.x + rect2.width &&
+    rect1.x + rect1.width > rect2.x &&
+    rect1.y < rect2.y + rect2.height &&
+    rect1.y + rect1.height > rect2.y
+  );
+};
+
+// Type for objects that can block tree placement or general movement
+interface Obstacle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isPath?: boolean; // Optional: Mark if this obstacle is a path segment
+  id?: string; // Optional: For debugging
+}
 
 const Fairground: React.FC<FairgroundProps> = () => {
   const {
@@ -248,19 +274,46 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // useEffect for Trees
   useEffect(() => {
     console.log("Placing trees...");
-    const staticObstacles = [
-      ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT })),
-      ...pathSegments.map(p => ({ ...p.rect })),
-      ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height }))
+    const staticObstacles: Obstacle[] = [
+      ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT, id: b.id })),
+      // Ensure pathSegments are correctly transformed and filtered
+      ...pathSegments.filter(p => p.rect).map(p => ({ ...p.rect, isPath: true, id: p.id })),
+      ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height, id: d.id }))
     ];
+
     const tempPlacedTrees: PlacedTree[] = [];
-    const maxAttempts = 150;
+    const maxAttempts = NUM_TREES * 3;
+    const treeVerticalOffsetFromPath = TREE_HEIGHT * 0.8;
 
     for (let i = 0; i < NUM_TREES; i++) {
       let placed = false;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const potentialX = Math.random() * (worldSize.width - TREE_WIDTH);
-        const potentialY = Math.random() * (worldSize.height - TREE_HEIGHT);
+        let potentialX = Math.random() * (worldSize.width - TREE_WIDTH);
+        let potentialY = Math.random() * (worldSize.height - TREE_HEIGHT);
+        
+        const treeFullRect = { x: potentialX, y: potentialY, width: TREE_WIDTH, height: TREE_HEIGHT };
+
+        // Check for path obstruction and adjust Y
+        // No direct 'adjustedByPath' flag needed here, the Y is modified, and then standard collision checks apply.
+        for (const obs of staticObstacles) {
+          if (obs.isPath && obs.width && obs.height) { // obs is a PathSegment's rect
+            const pathRect = { x: obs.x, y: obs.y, width: obs.width, height: obs.height };
+            if (checkCollision(treeFullRect, pathRect)) {
+              if ((potentialY + TREE_HEIGHT / 2) > (pathRect.y + pathRect.height / 2)) {
+                const newPotentialY = pathRect.y + pathRect.height - (TREE_HEIGHT - treeVerticalOffsetFromPath);
+                if (newPotentialY >= 0 && (newPotentialY + TREE_HEIGHT) <= worldSize.height) {
+                  potentialY = newPotentialY;
+                  treeFullRect.y = potentialY; // Update for subsequent checks in this attempt
+                  // console.log(`Tree ${i} adjusted by path ${obs.id} to Y: ${potentialY}`);
+                  break; 
+                } else {
+                  // console.log(`Tree ${i} adjustment by path ${obs.id} out of bounds. Attempt: ${attempt}`);
+                }
+              }
+            }
+          }
+        }
+
         const treeStumpRect = {
           x: potentialX + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
           y: potentialY + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
@@ -269,28 +322,36 @@ const Fairground: React.FC<FairgroundProps> = () => {
         };
         const treeSpriteIndex = i % 4;
         const treeSpriteX = treeSpriteIndex * TREE_SPRITE_BASE_WIDTH;
+        
         let collision = false;
         for (const obs of staticObstacles) {
-          if (checkCollision(treeStumpRect, obs)) {
-            collision = true;
-            break;
+          const obsRect = { x: obs.x, y: obs.y, width: obs.width, height: obs.height };
+           // Important: Ensure obs.width and obs.height are valid before collision check
+          if (typeof obs.width === 'number' && typeof obs.height === 'number') {
+              if (checkCollision(treeStumpRect, obsRect)) {
+                  collision = true;
+                  // console.log(`Tree ${i} stump collision with static obstacle ${obs.id}. Attempt: ${attempt}`);
+                  break;
+              }
           }
         }
+
         if (!collision) {
           for (const placedTree of tempPlacedTrees) {
-            const newTreeFullRect = { x: potentialX, y: potentialY, width: TREE_WIDTH, height: TREE_HEIGHT };
-            const placedTreeFullRect = {
+            const existingTreeFullRect = {
               x: placedTree.position.x,
               y: placedTree.position.y,
               width: placedTree.width,
               height: placedTree.height
             };
-            if (checkCollision(newTreeFullRect, placedTreeFullRect)) {
+            if (checkCollision(treeFullRect, existingTreeFullRect)) { // Use the potentially Y-adjusted treeFullRect
               collision = true;
+              // console.log(`Tree ${i} full collision with another placed tree ${placedTree.id}. Attempt: ${attempt}`);
               break;
             }
           }
         }
+
         if (!collision) {
           tempPlacedTrees.push({
             id: `tree-gen-${i}`,
@@ -315,7 +376,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     setPlacedTrees(tempPlacedTrees);
     console.log(`Placed ${tempPlacedTrees.length} trees`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [worldSize.width, worldSize.height]); // Only depends on world size
+  }, [worldSize.width, worldSize.height]); // Removed checkCollision, it's module scope now.
 
   // useEffect for Flowers
   useEffect(() => {
@@ -532,16 +593,6 @@ const Fairground: React.FC<FairgroundProps> = () => {
     }
   }, [playerPosition, townSquareUnlocked, finalSceneActive, setFinalSceneActive, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT]);
 
-  // --- Collision Detection Helper ---
-  const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
-    return (
-      rect1.x < rect2.x + rect2.width &&
-      rect1.x + rect1.width > rect2.x &&
-      rect1.y < rect2.y + rect2.height &&
-      rect1.y + rect1.height > rect2.y
-    );
-  };
-
   // --- Movement Loop ---
   const movePlayer = useCallback(() => {
     setPlayerPosition((prevPos: Position) => {
@@ -635,7 +686,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         : prevPos;
     });
     animationFrameId.current = requestAnimationFrame(movePlayer);
-  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, collidableObjects]);
+  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, collidableObjects, checkCollision]);
 
   // --- Keyboard Listeners & Loop Control ---
   useEffect(() => {
@@ -722,7 +773,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       // Avoid setting state in cleanup if component might unmount rapidly
       // setIsMoving(false); 
     };
-  }, [setDirection, setIsMoving, movePlayer, currentGameBoothId]); // Replaced game open states with currentGameBoothId
+  }, [setDirection, setIsMoving, movePlayer, currentGameBoothId, checkCollision]); // Replaced game open states with currentGameBoothId
 
   // Style for the fairground area (viewport)
   const fairgroundStyle: React.CSSProperties = {
