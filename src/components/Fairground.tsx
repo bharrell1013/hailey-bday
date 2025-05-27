@@ -641,7 +641,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     setPlacedRoamingNPCs(tempPlacedRoamingNPCs);
     console.log(`Placed ${tempPlacedRoamingNPCs.length} roaming NPCs out of ${npcIdsToSpawn.length} desired.`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [worldSize.width, worldSize.height, placedTrees, placedJunimos, finalSceneActive, junimosFound]); // Restored dependencies
+  }, [worldSize.width, worldSize.height, placedTrees, placedJunimos, finalSceneActive]);
 
   // useEffect for Player Spawn Collision Check
   useEffect(() => {
@@ -721,6 +721,8 @@ const Fairground: React.FC<FairgroundProps> = () => {
         console.log("Player entered Town Square, final scene activated!");
       }
     }
+    // Reverted: No longer stopping movement or clearing keys when finalSceneActive is true.
+    // The existing keyboard listeners should correctly manage isMoving state.
   }, [playerPosition, townSquareUnlocked, finalSceneActive, setFinalSceneActive, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT]);
 
   // --- Movement Loop ---
@@ -982,51 +984,62 @@ const Fairground: React.FC<FairgroundProps> = () => {
 
   // Create path elements from game data, memoized to prevent re-calculation on every render
   const pathElements = useMemo(() => {
-    return pathSegments.map((segment) => {
-      if (!segment.rect) return null;
-
-      let selectedTexture: string;
-      let selectedBackgroundSize = '6px 6px'; // Default
-      // For consistent random choice per segment, seed or use segment id if possible
-      // Using segment.id (if unique and numeric) or index for pseudo-randomness that's stable
-      // For simplicity now, just random but memoized will fix flickering.
-      const textureVariations = segment.type === 'gravel' ? gravelPathTextures :
-                              segment.type === 'stone'  ? stonePathTextures :
-                              dirtPathTextures;
-      const randomIndex = Math.floor(Math.random() * textureVariations.length);
-      selectedTexture = textureVariations[randomIndex];
-
-      // Adjust background size for specific complex textures if needed by checking index/texture content
-      if (segment.type === 'gravel' && randomIndex === 1) { // Example: Gravel var 2
-        selectedBackgroundSize = pathTextureBackgroundSizes[1];
-      } else if (segment.type === 'stone' && randomIndex === 1) { // Example: Stone var 2 (cobblestone)
-        selectedBackgroundSize = pathTextureBackgroundSizes[4];
-      } else if (segment.type === 'stone' && randomIndex === 2) { // Example: Stone var 3 (cracked)
-        selectedBackgroundSize = pathTextureBackgroundSizes[5];
-      } else {
-        selectedBackgroundSize = pathTextureBackgroundSizes[0]; // Default 6px 6px
+    return pathSegments.map((segment, index) => {
+      const textures = segment.type === 'dirt' ? dirtPathTextures :
+                       segment.type === 'gravel' ? gravelPathTextures :
+                       stonePathTextures;
+      
+      let variationSeed = index;
+      if (segment.id && typeof segment.id === 'string') {
+        const idNum = parseInt(segment.id.split('-').pop() || '', 10);
+        if (!isNaN(idNum)) {
+          variationSeed = idNum;
+        }
       }
 
-      return (
-        <div
-          key={segment.id}
-          style={{
-            position: 'absolute',
-            top: `${segment.rect.y}px`,
-            left: `${segment.rect.x}px`,
-            width: `${segment.rect.width}px`,
-            height: `${segment.rect.height}px`,
-            backgroundImage: selectedTexture,
-            backgroundSize: selectedBackgroundSize,
-            backgroundRepeat: 'repeat',
-            zIndex: 1,
-          }}
-        />
-      );
+      let textureIndexToUse = variationSeed % textures.length;
+      if ('textureVariation' in segment && typeof segment.textureVariation === 'number') {
+        textureIndexToUse = segment.textureVariation % textures.length;
+      }
+
+      const texture = textures[textureIndexToUse];
+      
+      let backgroundSizeIndex = 0;
+      if (segment.type === 'dirt') {
+        backgroundSizeIndex = textureIndexToUse % 2 === 0 ? 0 : 2; // Default or alternate for dirt
+      } else if (segment.type === 'gravel') {
+        if (textureIndexToUse === 1 && textures === gravelPathTextures) backgroundSizeIndex = 1; // Gravel variation 2 (finer grain)
+        else backgroundSizeIndex = textureIndexToUse % 2 === 0 ? 0 : 2; // Default or alternate for gravel
+      } else if (segment.type === 'stone') {
+        if (textureIndexToUse === 1 && textures === stonePathTextures) backgroundSizeIndex = 4; // Stone variation 2 (cobblestone)
+        else if (textureIndexToUse === 2 && textures === stonePathTextures) backgroundSizeIndex = 5; // Stone variation 3 (cracked)
+        else backgroundSizeIndex = 3; // Default for stone (standard)
+      }
+
+      const backgroundSize = pathTextureBackgroundSizes[backgroundSizeIndex];
+
+      const pathStyle: React.CSSProperties = {
+        position: 'absolute',
+        left: `${segment.rect.x}px`,
+        top: `${segment.rect.y}px`,
+        width: `${segment.rect.width}px`,
+        height: `${segment.rect.height}px`,
+        backgroundImage: texture,
+        backgroundColor: segment.type === 'dirt' ? '#A0522D' : segment.type === 'gravel' ? '#B0B0B0' : '#696969', // Base color
+        backgroundSize: backgroundSize,
+        backgroundRepeat: 'repeat', // Ensure repeat for patterns
+        zIndex: 1, // Ensure paths are below other elements
+      };
+
+      if (segment.type === 'stone') {
+        pathStyle.border = '1px solid #555'; // Add a border to stone paths
+        pathStyle.boxSizing = 'border-box'; // Ensure border doesn't add to dimensions
+      }
+
+      return <div key={segment.id} style={pathStyle} />;
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathSegments]); // Dependencies for useMemo - texture arrays are now stable module-level constants
-  
+  }, []); // pathSegments is from gameData and stable
+
   // Create tree elements from game data
   const treeElements = useMemo(() => placedTrees.map((tree: PlacedTree) => { 
     const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
@@ -1227,16 +1240,34 @@ const Fairground: React.FC<FairgroundProps> = () => {
 
     // NPCs in Town Square for the final scene
     if (finalSceneActive) {
+      // Spacing from border for roaming NPCs
+      const borderOffset = 15; 
+
       const finalSceneNpcPositions: Record<string, Position> = {
+        // Original NPCs remain relatively central
         [ME_NPC_ID]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 30 },
         [characters.levi.id]: { x: TS_X + TS_WIDTH / 2 - 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },
         [characters.megumi.id]: { x: TS_X + TS_WIDTH / 2 + 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },
         [characters.bakugo.id]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 110 - NPC_HEIGHT / 2 },
         [characters.mimikyu.id]: { x: TS_X + TS_WIDTH / 2 - 150 - NPC_WIDTH /2, y: TS_Y + TS_HEIGHT /2 -0 - NPC_HEIGHT /2},
         [characters.sofie.id]: { x: TS_X + TS_WIDTH / 2 + 150 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 },
-        // --- UPDATED: Optionally add roaming NPCs to final scene here by defining their positions ---
-        // Example: If you want Hello Kitty to also be in the final scene:
-        // [characters.hellokitty.id]: { x: TS_X + TS_WIDTH / 2 - 180 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 },
+        
+        // Roaming NPCs placed OUTSIDE the border of the Town Square
+        // TS_X = 800, TS_Y = 850, TS_WIDTH = 400, TS_HEIGHT = 300
+        // NPC_WIDTH approx 35, NPC_HEIGHT approx 64
+
+        // Top border (outside)
+        [characters.hellokitty.id]: { x: TS_X + 70 - NPC_WIDTH / 2, y: TS_Y - NPC_HEIGHT - borderOffset },
+        [characters.cinnamoroll.id]: { x: TS_X + TS_WIDTH - 70 - NPC_WIDTH / 2, y: TS_Y - NPC_HEIGHT - borderOffset },
+
+        // Left border (outside)
+        [characters.kuromi.id]: { x: TS_X - NPC_WIDTH - borderOffset, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 },
+
+        // Right border (outside)
+        [characters.toga.id]: { x: TS_X + TS_WIDTH + borderOffset, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 30}, // Slightly lower on right
+
+        // Bottom border (outside) - Grouped closer to the center bottom exit point
+        [characters.taylor.id]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT + borderOffset },
       };
 
       const uniqueCharacterIdsInScene = new Set<string>();

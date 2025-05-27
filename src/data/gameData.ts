@@ -313,7 +313,7 @@ export const characters: Record<string, Character> = {
         "Hmph. So you're here too.",
         "Don't get in my way, I'm looking for Baku!",
         "This fair is... tolerable, I guess. For a bunch of goody-two-shoes.",
-        "If you see My Melody, tell her I'm not interested in her cutesy stuff.",
+        "If you see Hello Kitty, tell her I'm not interested in her cutesy stuff.",
         "Whatever. Just don't expect me to be all smiles and sunshine."
       ],
       finalSceneGreeting: [

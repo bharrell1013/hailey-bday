@@ -92,17 +92,25 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
             console.log("ME_NPC final dialogue completed, game marked as completed.");
           };
         } else {
-          // Fallback if finalDialogue is missing for some reason
-          dialogueLinesToShow = character.dialogues.greeting;
+          dialogueLinesToShow = character.dialogues.greeting; // Fallback for ME_NPC
           dialogueType = 'finalMeNPCGreetingFallback';
         }
+      } else if (finalSceneActive) {
+        // For ALL OTHER NPCs (booth or roaming) in the final scene
+        if (character.dialogues.finalSceneGreeting && character.dialogues.finalSceneGreeting.length > 0) {
+          dialogueLinesToShow = character.dialogues.finalSceneGreeting;
+          dialogueType = 'finalSceneGreetingParticipant';
+        } else if (character.dialogues.greeting) {
+          dialogueLinesToShow = character.dialogues.greeting; // Fallback to general greeting
+          dialogueType = 'greetingFinalSceneParticipantFallback';
+        }
       } else if (npcBoothId && character.dialogues.gameWin && character.dialogues.greeting) {
-        // Regular booth NPC dialogue logic (win states, etc.)
+        // Regular booth NPC dialogue logic (win states, etc.) - NOT in final scene
         const currentBoothState = boothStates[npcBoothId];
         const gameAlreadyWon = currentBoothState?.gamePlayed;
         const dialogueStage = currentBoothState?.characterDialogueStage || 0;
 
-        if (gameAlreadyWon && !finalSceneActive) { // Only show win dialogue if not in final scene (they might say greetings in final scene)
+        if (gameAlreadyWon) { // No !finalSceneActive needed here as it's in the parent else if
           if (dialogueStage < 1) {
             dialogueLinesToShow = character.dialogues.gameWin;
             dialogueType = 'gameWinFirstTime';
@@ -111,21 +119,14 @@ const NPC: React.FC<NPCProps> = ({ characterId, position, onInteract, styleProps
             dialogueLinesToShow = character.dialogues.greeting;
             dialogueType = 'greetingAfterWin';
           }
-        } else if (finalSceneActive && characterId !== ME_NPC_ID_INTERNAL && character.dialogues.finalSceneGreeting && character.dialogues.finalSceneGreeting.length > 0) {
-          // Use finalSceneGreeting for other NPCs in the final scene
-          dialogueLinesToShow = character.dialogues.finalSceneGreeting;
-          dialogueType = 'finalSceneGreetingParticipant';
-        } else if (finalSceneActive && character.dialogues.greeting) { // Fallback for final scene participants if no finalSceneGreeting
-            dialogueLinesToShow = character.dialogues.greeting;
-            dialogueType = 'greetingFinalSceneParticipantFallback';
-        }else {
+        } else {
           dialogueLinesToShow = character.dialogues.greeting;
           dialogueType = 'greetingPreWin';
         }
       } else if (character.dialogues.greeting) {
-        // Default greeting for NPCs not associated with booths or if other conditions don't match
+        // Default greeting for NPCs not associated with booths or if other conditions don't match (e.g., roaming NPCs outside final scene)
         dialogueLinesToShow = character.dialogues.greeting;
-        dialogueType = 'defaultGreeting';
+        dialogueType = 'defaultGreetingRoaming';
       }
       
       if (dialogueLinesToShow && dialogueLinesToShow.length > 0) {
