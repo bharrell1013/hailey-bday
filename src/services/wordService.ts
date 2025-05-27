@@ -25,21 +25,19 @@ if (GEMINI_API_KEY) {
 const fetchThemedWordsFromGemini = async (
   theme: string,
   targetWordCount: number,
-  maxWordLength: number = 7 // This is the absolute max length for words for the current grid size
+  maxWordLengthSuggest: number = 10 
 ): Promise<string[]> => {
   if (!genAIInstance) {
-    console.error("Gemini AI client not initialized. API key missing or client initialization failed?");
+    console.error("Gemini AI client not initialized.");
     return [];
   }
-
-  const modelName = "gemini-1.5-flash-latest"; // Or your preferred model
+  const modelName = "gemini-1.5-flash-latest";
   const prompt = `
-    Generate a list of approximately ${targetWordCount} unique English words that are strongly related to the theme "${theme}".
-    For a theme like "pokemon", prioritize actual Pokemon names or very specific, iconic game terms.
-    These words are for a Strands-like word puzzle.
-    Words should ideally be ${maxWordLength} letters long, but can be between 3 and ${maxWordLength} letters.
-    Prioritize words that are exactly ${maxWordLength} letters if possible, then ${maxWordLength - 1}, and so on.
-    Provide the list as a single comma-separated string of words. For example: PIKACHU,EEVEE,CHARMANDER
+    Generate a list of approximately ${targetWordCount} unique English words strongly related to the theme "${theme}".
+    These words are for a snaking word puzzle grid. Words should be AT LEAST 3 letters long.
+    A mix of lengths is good, up to ${maxWordLengthSuggest} letters for longer snaking words.
+    For a theme like "pokemon", prioritize actual Pokemon names or very specific, iconic game terms (minimum 3 letters).
+    Provide the list as a single comma-separated string of words. For example: PIKACHU,EEVEE,CHARM,BLASTOISE,RUNNING
     Only output the comma-separated list of words. Do not include any other text, numbering, or explanations.
   `;
 
@@ -47,8 +45,8 @@ const fetchThemedWordsFromGemini = async (
     model: modelName,
     contents: [{ role: "user" as const, parts: [{ text: prompt }] }],
     generationConfig: {
-      temperature: 0.7, // Temperature for creative word list generation
-      maxOutputTokens: 200, // Should be enough for a list of words
+      temperature: 0.7,
+      maxOutputTokens: 800,
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
@@ -59,33 +57,24 @@ const fetchThemedWordsFromGemini = async (
   };
 
   try {
-    console.log(`Querying Gemini model "${modelName}" for a word list with theme "${theme}"`);
+    console.log(`Querying Gemini model "${modelName}" for a word list with theme "${theme}", target count ${targetWordCount}, max length suggestion ${maxWordLengthSuggest}`);
     const result: GenerateContentResponse = await genAIInstance.models.generateContent(generationRequest);
 
     if (result.promptFeedback?.blockReason) {
-      console.error("Prompt blocked by Gemini. Reason:", result.promptFeedback.blockReason);
-      console.error("Block reason details:", result.promptFeedback.blockReasonMessage);
+      console.error("Prompt blocked by Gemini. Reason:", result.promptFeedback.blockReason, result.promptFeedback.blockReasonMessage);
       return [];
     }
-
     const rawResponseText = result.text;
-
     if (typeof rawResponseText !== 'string' || rawResponseText.trim() === '') {
       console.error("Gemini API returned no valid text for word list. Full response object:", result);
       return [];
     }
-
-    console.log("Gemini raw response for word list generation:\n" + rawResponseText);
-
-    // Parse the comma-separated list
     const words = rawResponseText
       .split(',')
       .map(word => word.trim().toUpperCase())
-      .filter(word => word.length > 0 && word.length >=3 && word.length <= maxWordLength && /^[A-Z]+$/.test(word));
-    
+      .filter(word => word.length >= 3 && word.length <= maxWordLengthSuggest && /^[A-Z]+$/.test(word)); 
     console.log("Parsed words from Gemini:", words);
-    return Array.from(new Set(words)); // Return unique words
-
+    return Array.from(new Set(words));
   } catch (error) {
     console.error("Error during Gemini API call or processing for word list:", error);
     return [];
@@ -102,85 +91,73 @@ const fetchThemedWordsFromGemini = async (
  */
 export const fetchThemedWords = async (
   theme: string,
-  count: number = 15, // Target for how many words StrandsGame ideally wants to work with
-  gridConfig: { rows: number, cols: number } = { rows: 5, cols: 5 }
+  count: number = 15, 
+  gridConfig: { rows: number, cols: number } = { rows: 7, cols: 7 }
 ): Promise<string[]> => {
   const upperTheme = theme.toUpperCase();
-  const actualMaxWordLengthForGrid = Math.min(gridConfig.rows, gridConfig.cols);
-  
-  const MIN_REQUIRED_USABLE_WORDS = Math.max(10, Math.floor(count * 0.75)); // e.g. if count=15, need at least 11. More strict.
+  const suggestedMaxWordLengthForGemini = Math.max(7, Math.floor((gridConfig.rows * gridConfig.cols) / 2.5)); 
+  const absoluteMaxWordLengthForFilter = gridConfig.rows * gridConfig.cols;
+  const MIN_REQUIRED_USABLE_WORDS = Math.max(Math.floor(gridConfig.rows * gridConfig.cols / 5), Math.floor(count * 0.65));
 
-  // 1. Try Gemini API for the word list
   if (GEMINI_API_KEY && genAIInstance) {
-    console.log(`Attempting to fetch word list from Gemini API. Requesting words with max length: ${actualMaxWordLengthForGrid}`);
-    // Request even more words from Gemini to allow for filtering by length and theme.
-    const geminiTargetCount = count * 4; // If StrandsGame wants 15, ask Gemini for 60.
+    console.log(`Attempting to fetch word list from Gemini API. Suggesting words (min 3 letters) with max length up to: ${suggestedMaxWordLengthForGemini}`);
+    const geminiTargetCount = count * 7;
     
-    const wordsFromGeminiRaw = await fetchThemedWordsFromGemini(theme, geminiTargetCount, actualMaxWordLengthForGrid);
+    const wordsFromGeminiRaw = await fetchThemedWordsFromGemini(theme, geminiTargetCount, suggestedMaxWordLengthForGemini);
     
-    // Filter words by actual grid constraints. fetchThemedWordsFromGemini already filters by its received maxWordLength.
-    // This filter is more of a sanity check or if fetchThemedWordsFromGemini's own filter was looser.
     const usableGeminiWords = wordsFromGeminiRaw.filter(
-      word => word.length >= 3 && word.length <= actualMaxWordLengthForGrid
+      word => word.length >= 3 && word.length <= absoluteMaxWordLengthForFilter
     );
 
     if (usableGeminiWords.length >= MIN_REQUIRED_USABLE_WORDS) {
-      console.log(`Successfully fetched and filtered ${usableGeminiWords.length} words from Gemini (max length ${actualMaxWordLengthForGrid}).`);
-      return usableGeminiWords.slice(0, count * 2); // Return a generous amount, up to double what StrandsGame asked for.
+      console.log(`Successfully fetched and filtered ${usableGeminiWords.length} words from Gemini (min length 3, max length ${absoluteMaxWordLengthForFilter}).`);
+      return usableGeminiWords.slice(0, count * 2); 
     } else {
-      console.warn(`Gemini API returned ${usableGeminiWords.length} usable words (max length ${actualMaxWordLengthForGrid}), less than required ${MIN_REQUIRED_USABLE_WORDS}. Falling back.`);
+      console.warn(`Gemini API returned ${usableGeminiWords.length} usable words (min length 3, max length ${absoluteMaxWordLengthForFilter}), less than required ${MIN_REQUIRED_USABLE_WORDS}. Falling back.`);
     }
   }
 
-  // 2. Check custom lists (already returns string[])
-  // Ensure filtering by actualMaxWordLengthForGrid
   if (customStrandsWordLists[upperTheme]) {
     console.log(`Using custom word list for theme: ${theme}`);
     let words = customStrandsWordLists[upperTheme]
       .map(w => w.toUpperCase())
-      .filter(w => w.length >= 3 && w.length <= actualMaxWordLengthForGrid); // Use actualMaxWordLengthForGrid
+      .filter(w => w.length >= 3 && w.length <= absoluteMaxWordLengthForFilter); 
     
     if (words.length >= MIN_REQUIRED_USABLE_WORDS) {
-        console.log(`Found ${words.length} usable words in custom list (max length ${actualMaxWordLengthForGrid}).`);
-        return Array.from(new Set(words)).slice(0, count * 2); // Provide a decent amount
+        console.log(`Found ${words.length} usable words in custom list (min length 3, max length ${absoluteMaxWordLengthForFilter}).`);
+        return Array.from(new Set(words)).slice(0, count * 2); 
     } else {
-        console.warn(`Custom list for theme '${theme}' has ${words.length} usable words (max length ${actualMaxWordLengthForGrid}), less than required ${MIN_REQUIRED_USABLE_WORDS}. Checking Datamuse.`);
+        console.warn(`Custom list for theme '${theme}' has ${words.length} usable words (min length 3, max length ${absoluteMaxWordLengthForFilter}), less than required ${MIN_REQUIRED_USABLE_WORDS}. Checking Datamuse.`);
     }
   }
 
-  // 3. Fallback to Datamuse API
-  console.log(`Falling back to Datamuse API for theme: ${theme} (max length ${actualMaxWordLengthForGrid})`);
+  console.log(`Falling back to Datamuse API for theme: ${theme} (min length 3, max length ${absoluteMaxWordLengthForFilter})`);
   try {
-    // Fetch more from Datamuse to have a good selection pool
-    const datamuseQueryCount = 200;
-    const response = await fetch(`${DATAMUSE_API_URL}/words?ml=${encodeURIComponent(theme)}&max=${datamuseQueryCount}`);
+    const response = await fetch(`${DATAMUSE_API_URL}/words?ml=${encodeURIComponent(theme)}&max=200`);
     if (!response.ok) throw new Error(`Datamuse API request failed with status: ${response.status}`);
     const data: Array<{ word: string; score: number; tags?: string[] }> = await response.json();
     
     let filteredWords = data
       .filter(item =>
         !item.word.includes(' ') &&
-        item.word.length >= 3 &&
-        item.word.length <= actualMaxWordLengthForGrid && // Use actualMaxWordLengthForGrid
+        item.word.length >= 3 && item.word.length <= absoluteMaxWordLengthForFilter && 
         !item.tags?.includes('prop') && 
-        (item.score > 350 || data.length < count * 3) // Slightly increased score threshold for Datamuse
+        (item.score > 350 || data.length < count * 3) 
       )
       .map(item => item.word.toUpperCase());
     
     let uniqueWords = Array.from(new Set(filteredWords));
 
-    // Try another Datamuse query if not enough words
     if (uniqueWords.length < MIN_REQUIRED_USABLE_WORDS) {
-      const responseTrg = await fetch(`${DATAMUSE_API_URL}/words?rel_trg=${encodeURIComponent(theme)}&max=${datamuseQueryCount}`);
+      const responseTrg = await fetch(`${DATAMUSE_API_URL}/words?rel_trg=${encodeURIComponent(theme)}&max=200`);
       if (responseTrg.ok) {
         const dataTrg: Array<{ word: string; score: number; tags?: string[] }> = await responseTrg.json();
         const additionalWords = dataTrg
           .filter(item =>
             !item.word.includes(' ') &&
-            item.word.length >= 3 &&
-            item.word.length <= actualMaxWordLengthForGrid && // Use actualMaxWordLengthForGrid
+            item.word.length >= 3 && item.word.length <= absoluteMaxWordLengthForFilter && 
             !item.tags?.includes('prop') &&
-            (item.score > 350 || dataTrg.length < count * 3) && // Slightly increased score threshold
+            (item.score > 350 || dataTrg.length < count * 3) && 
             !uniqueWords.includes(item.word.toUpperCase())
           )
           .map(item => item.word.toUpperCase());
@@ -190,8 +167,8 @@ export const fetchThemedWords = async (
     }
     
     if (uniqueWords.length >= MIN_REQUIRED_USABLE_WORDS) {
-        console.log(`Datamuse returned ${uniqueWords.length} usable words for theme \"${theme}\" (max length ${actualMaxWordLengthForGrid}).`);
-        return uniqueWords.slice(0, count * 2); // Return a larger list for local generator
+        console.log(`Datamuse returned ${uniqueWords.length} usable words for theme \"${theme}\" (min length 3, max length ${absoluteMaxWordLengthForFilter}).`);
+        return uniqueWords.slice(0, count * 2); 
     } else {
         console.warn(`Datamuse also returned insufficient words (${uniqueWords.length} usable, need ${MIN_REQUIRED_USABLE_WORDS}).`);
     }
@@ -200,7 +177,75 @@ export const fetchThemedWords = async (
     console.error("Error fetching themed words from Datamuse:", error);
   }
 
-  // Ultimate fallback: return an empty array
   console.warn("No words found for theme after all fallbacks:", theme);
   return [];
+};
+
+export const fetchExactLengthWordFromGemini = async (
+  theme: string,
+  exactLength: number,
+): Promise<string | null> => {
+  if (!genAIInstance) {
+    console.error("Gemini AI client not initialized for exact length word fetch.");
+    return null;
+  }
+  if (exactLength <= 0) {
+    console.error("Cannot fetch word of length 0 or less.");
+    return null;
+  }
+
+  const modelName = "gemini-1.5-flash-latest";
+  const prompt = `
+    Generate one high-quality, common English word that is strongly related to the theme "${theme}" and is exactly ${exactLength} letters long.
+    The word is for a snaking word puzzle, so it must be a single, continuous word (no spaces or hyphens).
+    For a theme like "pokemon", an actual Pokemon name or iconic game term of exactly ${exactLength} letters is ideal.
+    Only output the single word. Do not include any other text, explanations, or lists.
+    If you cannot find a common, high-quality themed word of that exact length, output nothing or a common short filler word like "EMPTY" or "NONE" as a last resort.
+  `;
+
+  const generationRequest = {
+    model: modelName,
+    contents: [{ role: "user" as const, parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.4,
+      maxOutputTokens: 20,
+      topK: 10,
+      topP: 0.9,
+    },
+    safetySettings: [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
+    ],
+  };
+
+  try {
+    console.log(`Querying Gemini for one word of length ${exactLength} with theme "${theme}"`);
+    const result: GenerateContentResponse = await genAIInstance.models.generateContent(generationRequest);
+
+    if (result.promptFeedback?.blockReason) {
+      console.error("Exact length prompt blocked by Gemini. Reason:", result.promptFeedback.blockReason);
+      return null;
+    }
+
+    const rawResponseText = result.text?.trim().toUpperCase();
+
+    if (!rawResponseText || rawResponseText.length !== exactLength || !/^[A-Z]+$/.test(rawResponseText)) {
+      console.warn(`Gemini did not return a valid word of length ${exactLength} for theme "${theme}". Response: '${rawResponseText}'`);
+      if (rawResponseText === "EMPTY" || rawResponseText === "NONE") return null;
+      const words = rawResponseText?.split(',').map(w => w.trim().toUpperCase()).filter(w => w.length === exactLength && /^[A-Z]+$/.test(w));
+      if (words && words.length > 0) {
+        console.log(`Salvaged word from list: ${words[0]}`);
+        return words[0];
+      }
+      return null;
+    }
+    console.log(`Gemini returned exact length word: ${rawResponseText}`);
+    return rawResponseText;
+
+  } catch (error) {
+    console.error(`Error during Gemini API call for exact length word (length ${exactLength}, theme "${theme}"):`, error);
+    return null;
+  }
 }; 

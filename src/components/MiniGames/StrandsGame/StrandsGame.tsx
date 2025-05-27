@@ -21,6 +21,10 @@ interface WordPlacement {
     path: Cell[];
 }
 
+const GRID_ROWS = 7;
+const GRID_COLS = 7;
+const MIN_WORD_LENGTH = 3;
+
 const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   const [theme, setTheme] = useState<string>('');
   const [wordList, setWordList] = useState<string[]>([]);
@@ -38,9 +42,6 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   const [nonThemeWordsFound, setNonThemeWordsFound] = useState<string[]>([]);
   const [hintsAvailable, setHintsAvailable] = useState<number>(0);
   const [hintedWordDetails, setHintedWordDetails] = useState<null | { word: string; cells: Cell[]; fullyRevealed: boolean }>(null);
-
-  const GRID_ROWS = 5;
-  const GRID_COLS = 5;
 
   const handleThemeSubmit = async (submittedTheme: string) => {
     if (!submittedTheme.trim()) {
@@ -62,27 +63,25 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
     setFoundWordCells([]);
 
     try {
-      // Step 1: Fetch a list of themed words
-      const wordsFromService = await fetchThemedWords(submittedTheme, 30, {rows: GRID_ROWS, cols: GRID_COLS}); // Request ~30 words
+      const wordsFromService = await fetchThemedWords(submittedTheme, 30, {rows: GRID_ROWS, cols: GRID_COLS});
 
-      if (!wordsFromService || wordsFromService.length < 5) { // Need at least a decent number of words
+      if (!wordsFromService || wordsFromService.length < 5) {
         setErrorMessage(`Could not fetch enough words for the theme "${submittedTheme}". Please try a different theme or check your connection.`);
         setIsLoading(false);
         setGameStarted(false);
         return;
       }
 
-      // Step 2: Try to generate a grid with the fetched words using the local utility
       console.log(`Attempting to generate grid with ${wordsFromService.length} words:`, wordsFromService);
-      const gridSolution = generateStrandsGrid(wordsFromService, GRID_ROWS, GRID_COLS);
+      const gridSolution = await generateStrandsGrid(wordsFromService, GRID_ROWS, GRID_COLS);
       
-      if (!gridSolution.allCellsFilled || !gridSolution.grid || gridSolution.placedWordsList.length < 2 ) {
+      if (!gridSolution || !gridSolution.allCellsFilled || !gridSolution.grid || gridSolution.placedWordsList.length < 2 ) {
         let specificError = "Could not generate a valid Strands puzzle with the theme using the generated words. All letters must form words.";
-        if (gridSolution.placedWordsList && gridSolution.placedWordsList.length < 2 && gridSolution.grid) {
+        if (gridSolution && gridSolution.placedWordsList && gridSolution.placedWordsList.length < 2 && gridSolution.grid) {
             specificError = `Not enough words could be placed on the grid for "${submittedTheme}" from the available word list. Try a different theme.`;
-        } else if (gridSolution.grid && !gridSolution.allCellsFilled) {
+        } else if (gridSolution && gridSolution.grid && !gridSolution.allCellsFilled) {
             specificError = `Could not completely fill the grid with words for "${submittedTheme}". Please try a different theme or refresh.`;
-        } else if (!gridSolution.grid) {
+        } else if (!gridSolution || !gridSolution.grid) {
             specificError = `No grid could be generated for "${submittedTheme}" from the available word list. Try a different theme.`;
         }
         setErrorMessage(specificError);
@@ -98,8 +97,8 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
         // Spangram logic can be complex; for now, we assume it's one of the placed words or derived separately.
       }
     } catch (error) {
-      console.error('Error fetching words:', error);
-      setErrorMessage('Failed to fetch words. Please try again.');
+      console.error('Error during theme submission or grid generation:', error);
+      setErrorMessage('Failed to generate puzzle. Please try again.');
     } finally {
       setIsLoading(false);
     }
