@@ -25,7 +25,7 @@ if (GEMINI_API_KEY) {
 const fetchThemedWordsFromGemini = async (
   theme: string,
   targetWordCount: number,
-  maxWordLength: number = 7 // Default max word length
+  maxWordLength: number = 7 // This is the absolute max length for words for the current grid size
 ): Promise<string[]> => {
   if (!genAIInstance) {
     console.error("Gemini AI client not initialized. API key missing or client initialization failed?");
@@ -35,10 +35,11 @@ const fetchThemedWordsFromGemini = async (
   const modelName = "gemini-1.5-flash-latest"; // Or your preferred model
   const prompt = `
     Generate a list of approximately ${targetWordCount} unique English words that are strongly related to the theme "${theme}".
-    These words are for a Strands-like word puzzle, so they should be recognizable.
-    The words should be suitable for placement in a grid puzzle, allowing for horizontal, vertical, and diagonal placements.
-    Words should ideally be between 3 and ${maxWordLength} letters long.
-    Provide the list as a single comma-separated string of words. For example: APPLE,BANANA,CHERRY
+    For a theme like "pokemon", prioritize actual Pokemon names or very specific, iconic game terms.
+    These words are for a Strands-like word puzzle.
+    Words should ideally be ${maxWordLength} letters long, but can be between 3 and ${maxWordLength} letters.
+    Prioritize words that are exactly ${maxWordLength} letters if possible, then ${maxWordLength - 1}, and so on.
+    Provide the list as a single comma-separated string of words. For example: PIKACHU,EEVEE,CHARMANDER
     Only output the comma-separated list of words. Do not include any other text, numbering, or explanations.
   `;
 
@@ -107,14 +108,13 @@ export const fetchThemedWords = async (
   const upperTheme = theme.toUpperCase();
   const actualMaxWordLengthForGrid = Math.min(gridConfig.rows, gridConfig.cols);
   
-  // Minimum number of usable words we expect from a source to proceed with grid generation
-  const MIN_REQUIRED_USABLE_WORDS = Math.max(10, Math.floor(count * 0.5)); // e.g. if count=30, need at least 15. If count=15, need 10.
+  const MIN_REQUIRED_USABLE_WORDS = Math.max(10, Math.floor(count * 0.75)); // e.g. if count=15, need at least 11. More strict.
 
   // 1. Try Gemini API for the word list
   if (GEMINI_API_KEY && genAIInstance) {
     console.log(`Attempting to fetch word list from Gemini API. Requesting words with max length: ${actualMaxWordLengthForGrid}`);
-    // Request significantly more words from Gemini than 'count' to allow for filtering.
-    const geminiTargetCount = count * 3; // If StrandsGame wants 30, ask Gemini for 90.
+    // Request even more words from Gemini to allow for filtering by length and theme.
+    const geminiTargetCount = count * 4; // If StrandsGame wants 15, ask Gemini for 60.
     
     const wordsFromGeminiRaw = await fetchThemedWordsFromGemini(theme, geminiTargetCount, actualMaxWordLengthForGrid);
     
@@ -163,7 +163,7 @@ export const fetchThemedWords = async (
         item.word.length >= 3 &&
         item.word.length <= actualMaxWordLengthForGrid && // Use actualMaxWordLengthForGrid
         !item.tags?.includes('prop') && 
-        (item.score > 300 || data.length < count * 3) // Adjust score threshold
+        (item.score > 350 || data.length < count * 3) // Slightly increased score threshold for Datamuse
       )
       .map(item => item.word.toUpperCase());
     
@@ -180,7 +180,7 @@ export const fetchThemedWords = async (
             item.word.length >= 3 &&
             item.word.length <= actualMaxWordLengthForGrid && // Use actualMaxWordLengthForGrid
             !item.tags?.includes('prop') &&
-            (item.score > 300 || dataTrg.length < count * 3) &&
+            (item.score > 350 || dataTrg.length < count * 3) && // Slightly increased score threshold
             !uniqueWords.includes(item.word.toUpperCase())
           )
           .map(item => item.word.toUpperCase());

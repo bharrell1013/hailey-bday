@@ -53,80 +53,105 @@ function placeWordOnGrid(grid: (string | null)[][], path: Cell[]): void {
 // }
 
 export const generateStrandsGrid = (words: string[], rows: number = DEFAULT_GRID_SIZE, cols: number = DEFAULT_GRID_SIZE): { grid: string[][] | null; wordPlacements: Record<string, Cell[]>; placedWordsList: string[]; allCellsFilled: boolean } => {
-  const gridSize = Math.min(rows, cols); // Assuming square part for now, or adapt logic for rectangular
-  // If truly rectangular, `canPlaceWord` and loops need to use `rows` and `cols` separately.
-  // For Strands, it's usually square.
-
+  const gridSize = Math.min(rows, cols);
   const grid: (string | null)[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(null));
   const wordPlacements: Record<string, Cell[]> = {};
   const successfullyPlacedWords: string[] = [];
   
-  // Filter words that are too long for the grid in any direction
-  const validWords = [...words].filter(word => word.length <= gridSize);
-  const sortedWords = validWords.sort((a, b) => b.length - a.length); 
+  // Filter words that are too long for the grid and sort them by length for the first pass.
+  const allValidGridWords = [...words].filter(word => word.length <= gridSize).sort((a, b) => b.length - a.length);
 
-  const MAX_PLACEMENT_PASSES = 3; 
-  let wordsToConsider = [...sortedWords]; // Start with sorted words for the first pass
+  const MAX_PLACEMENT_PASSES = 3; // Can be increased if necessary
 
   for (let pass = 0; pass < MAX_PLACEMENT_PASSES; pass++) {
-    let placedInThisPass = false;
-    // For passes after the first, shuffle the remaining words to try different combinations
-    if (pass > 0) {
-      wordsToConsider = wordsToConsider.filter(word => !successfullyPlacedWords.includes(word));
-      // Simple shuffle algorithm (Fisher-Yates)
-      for (let i = wordsToConsider.length - 1; i > 0; i--) {
+    let placedAnyWordInThisPass = false;
+    let lastPlacedDirectionInPass: { dr: number; dc: number } | null = null;
+
+    // Determine the list of words to attempt in THIS specific pass.
+    // These are all original valid words that haven't been successfully placed yet.
+    let wordsToAttemptInThisSpecificPass = allValidGridWords.filter(w => !successfullyPlacedWords.includes(w));
+
+    if (wordsToAttemptInThisSpecificPass.length === 0) {
+      break; // No more words left to try globally.
+    }
+
+    if (pass === 0) {
+      // For the first pass, wordsToAttemptInThisSpecificPass is already sorted by length (longest first).
+      // No additional shuffle at the list level for this pass.
+    } else {
+      // For subsequent passes, shuffle the list of remaining words.
+      // This introduces randomness in the order of attempts, including different lengths.
+      for (let i = wordsToAttemptInThisSpecificPass.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [wordsToConsider[i], wordsToConsider[j]] = [wordsToConsider[j], wordsToConsider[i]];
+        [wordsToAttemptInThisSpecificPass[i], wordsToAttemptInThisSpecificPass[j]] = [wordsToAttemptInThisSpecificPass[j], wordsToAttemptInThisSpecificPass[i]];
       }
     }
     
-    const currentPassAttemptList = wordsToConsider.filter(word => !successfullyPlacedWords.includes(word));
-    let unplacedFromThisPass: string[] = [];
-
-    if (currentPassAttemptList.length === 0) break;
-
-    for (const word of currentPassAttemptList) {
-      let bestPathForWord: Cell[] | null = null;
-      let maxEmptyCellsCovered = -1; // Renamed from bestPathPrimaryMetric for clarity
-
-      // Shuffle directions for each word to introduce randomness
+    for (const word of wordsToAttemptInThisSpecificPass) {
+      // Note: word is from a list that has already been filtered for !successfullyPlacedWords.includes(word)
+      const candidatePlacements: Array<{ path: Cell[]; dir: { dr: number; dc: number } }> = [];
       const shuffledDirections = [...DIRECTIONS].sort(() => Math.random() - 0.5);
 
-      // Systematic search for placement for the current word
       for (let r = 0; r < gridSize; r++) {
         for (let c = 0; c < gridSize; c++) {
-          for (const dir of shuffledDirections) { // Use shuffled directions
+          for (const dir of shuffledDirections) {
             const currentPath = canPlaceWord(grid, word, r, c, dir, gridSize);
-
             if (currentPath) {
-              // Since canPlaceWord now ensures all cells in path are null,
-              // emptyCellsCovered will always be equal to currentPath.length (i.e., word.length)
-              // No need to recalculate emptyCellsCovered or overlaps here.
-              const emptyCellsCoveredByThisPath = currentPath.length;
-
-              // Simplified Heuristic: Maximize empty cells covered.
-              // (No overlaps are possible due to the new canPlaceWord logic)
-              if (bestPathForWord === null || emptyCellsCoveredByThisPath > maxEmptyCellsCovered) {
-                maxEmptyCellsCovered = emptyCellsCoveredByThisPath;
-                bestPathForWord = currentPath;
-              }
+              candidatePlacements.push({ path: currentPath, dir: dir });
             }
           }
         }
       }
 
-      if (bestPathForWord) {
-        placeWordOnGrid(grid, bestPathForWord);
-        wordPlacements[word] = bestPathForWord;
+      let chosenPlacement: { path: Cell[]; dir: { dr: number; dc: number } } | null = null;
+
+      if (candidatePlacements.length > 0) {
+        if (candidatePlacements.length === 1) {
+          chosenPlacement = candidatePlacements[0];
+        } else {
+          if (lastPlacedDirectionInPass) {
+            const differentDirectionPlacements = candidatePlacements.filter(p =>
+              p.dir.dr !== lastPlacedDirectionInPass!.dr || p.dir.dc !== lastPlacedDirectionInPass!.dc
+            );
+            if (differentDirectionPlacements.length > 0) {
+              chosenPlacement = differentDirectionPlacements[Math.floor(Math.random() * differentDirectionPlacements.length)];
+            } else {
+              chosenPlacement = candidatePlacements[Math.floor(Math.random() * candidatePlacements.length)];
+            }
+          } else {
+            chosenPlacement = candidatePlacements[Math.floor(Math.random() * candidatePlacements.length)];
+          }
+        }
+      }
+
+      if (chosenPlacement) {
+        placeWordOnGrid(grid, chosenPlacement.path);
+        wordPlacements[word] = chosenPlacement.path;
         successfullyPlacedWords.push(word);
-        placedInThisPass = true;
-      } else {
-        unplacedFromThisPass.push(word); // Collect words not placed in this iteration of the pass
+        placedAnyWordInThisPass = true;
+        lastPlacedDirectionInPass = chosenPlacement.dir;
+      }
+      // No need to collect unplaced words here for the next pass's list generation,
+      // as it's rebuilt from allValidGridWords and successfullyPlacedWords.
+    }
+
+    // Check for early exit conditions
+    if (!placedAnyWordInThisPass && pass > 0) {
+      // If a pass (other than the first) doesn't place any new word, further passes are unlikely to help.
+      break;
+    }
+
+    let filledCellCount = 0;
+    for (let r_idx = 0; r_idx < gridSize; r_idx++) {
+      for (let c_idx = 0; c_idx < gridSize; c_idx++) {
+        if (grid[r_idx][c_idx] !== null) {
+          filledCellCount++;
+        }
       }
     }
-    wordsToConsider = unplacedFromThisPass; // Next pass will consider words not placed in this one
-
-    if (!placedInThisPass && pass > 0) break; 
+    if (filledCellCount === gridSize * gridSize) {
+      break; // Grid is full.
+    }
   }
 
   let allCellsFilled = true;
