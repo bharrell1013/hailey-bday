@@ -1,7 +1,7 @@
 {
   "files": {
     "main.css": "/static/css/main.c560485c.css",
-    "main.js": "/static/js/main.b952d787.js",
+    "main.js": "/static/js/main.cdb3534c.js",
     "static/js/453.bb474a50.chunk.js": "/static/js/453.bb474a50.chunk.js",
     "static/media/13. Summer (Natures Crescendo).mp3": "/static/media/13. Summer (Natures Crescendo).3686f31766ac24f01e10.mp3",
     "static/media/fortnight.mp3": "/static/media/fortnight.b1dd34af58c9870caff4.mp3",
@@ -16,17 +16,18 @@
     "static/media/cinamaroll.png": "/static/media/cinamaroll.e43a79f0f65ccf118ee9.png",
     "static/media/hellokitty.png": "/static/media/hellokitty.b6fb490e3e9672982de3.png",
     "static/media/09. Flower Dance.mp3": "/static/media/09. Flower Dance.cf59ba00e387ea4c5e58.mp3",
+    "static/media/toga.PNG": "/static/media/toga.00c079005d646401b123.PNG",
     "static/media/kuromi.PNG": "/static/media/kuromi.a8cf4f4d605e11100506.PNG",
     "static/media/character-sprite.png": "/static/media/character-sprite.6b166d4cf6db91b464f0.png",
     "static/media/birds.mid": "/static/media/birds.23a05c59042a3f0f9dde.mid",
     "static/media/fortnight.mid": "/static/media/fortnight.e20cc40df545e6f033f8.mid",
     "index.html": "/index.html",
     "main.c560485c.css.map": "/static/css/main.c560485c.css.map",
-    "main.b952d787.js.map": "/static/js/main.b952d787.js.map",
+    "main.cdb3534c.js.map": "/static/js/main.cdb3534c.js.map",
     "453.bb474a50.chunk.js.map": "/static/js/453.bb474a50.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.c560485c.css",
-    "static/js/main.b952d787.js"
+    "static/js/main.cdb3534c.js"
   ]
 }
