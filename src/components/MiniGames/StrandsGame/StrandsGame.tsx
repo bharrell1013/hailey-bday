@@ -31,11 +31,16 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [gameStarted, setGameStarted] = useState<boolean>(false);
+  const [spangram, setSpangram] = useState<string>(''); // Assuming one spangram for now
+  const [foundWordCells, setFoundWordCells] = useState<Cell[]>([]); // To store cells of all found words
 
   // Hint System State
   const [nonThemeWordsFound, setNonThemeWordsFound] = useState<string[]>([]);
   const [hintsAvailable, setHintsAvailable] = useState<number>(0);
   const [hintedWordDetails, setHintedWordDetails] = useState<null | { word: string; cells: Cell[]; fullyRevealed: boolean }>(null);
+
+  const GRID_ROWS = 5;
+  const GRID_COLS = 5;
 
   const handleThemeSubmit = async (submittedTheme: string) => {
     if (!submittedTheme.trim()) {
@@ -49,35 +54,48 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
     setGrid([]);
     setFoundWords([]);
     setSelectedLetters([]);
-    // Reset hint states
     setNonThemeWordsFound([]);
     setHintsAvailable(0);
     setHintedWordDetails(null);
     setWordPlacements({});
+    setGameStarted(false);
+    setFoundWordCells([]);
 
     try {
-      const wordsFromAPI = await fetchThemedWords(submittedTheme, 4); // Renamed for clarity
-      if (wordsFromAPI.length < 2) { 
-        setErrorMessage(`Not enough words found for \"${submittedTheme}\" to attempt grid generation. Try a different theme.`);
-        setWordList([]);
-        setGrid([]); // Ensure grid is also cleared
-        setGameStarted(false); // Ensure game doesn't start
+      // Step 1: Fetch a list of themed words
+      const wordsFromService = await fetchThemedWords(submittedTheme, 30, {rows: GRID_ROWS, cols: GRID_COLS}); // Request ~30 words
+
+      if (!wordsFromService || wordsFromService.length < 5) { // Need at least a decent number of words
+        setErrorMessage(`Could not fetch enough words for the theme "${submittedTheme}". Please try a different theme or check your connection.`);
         setIsLoading(false);
+        setGameStarted(false);
         return;
-      } 
+      }
 
-      const { grid: newGrid, wordPlacements: newPlacements, placedWordsList: newPlacedWords } = generateStrandsGrid(wordsFromAPI);
-
-      if (newPlacedWords.length < 2) { // Check if enough words were PLACED (e.g., at least 2)
-        setErrorMessage(`Could not generate a good grid for \"${submittedTheme}\". Please try a different theme or try again.`);
+      // Step 2: Try to generate a grid with the fetched words using the local utility
+      console.log(`Attempting to generate grid with ${wordsFromService.length} words:`, wordsFromService);
+      const gridSolution = generateStrandsGrid(wordsFromService, GRID_ROWS, GRID_COLS);
+      
+      if (!gridSolution.allCellsFilled || !gridSolution.grid || gridSolution.placedWordsList.length < 2 ) {
+        let specificError = "Could not generate a valid Strands puzzle with the theme using the generated words. All letters must form words.";
+        if (gridSolution.placedWordsList && gridSolution.placedWordsList.length < 2 && gridSolution.grid) {
+            specificError = `Not enough words could be placed on the grid for "${submittedTheme}" from the available word list. Try a different theme.`;
+        } else if (gridSolution.grid && !gridSolution.allCellsFilled) {
+            specificError = `Could not completely fill the grid with words for "${submittedTheme}". Please try a different theme or refresh.`;
+        } else if (!gridSolution.grid) {
+            specificError = `No grid could be generated for "${submittedTheme}" from the available word list. Try a different theme.`;
+        }
+        setErrorMessage(specificError);
         setWordList([]);
         setGrid([]);
         setGameStarted(false);
       } else {
-        setWordList(newPlacedWords); // Use the list of successfully placed words
-        setGrid(newGrid);
-        setWordPlacements(newPlacements);
+        console.log("Successfully generated grid locally:", gridSolution);
+        setWordList(gridSolution.placedWordsList); 
+        setGrid(gridSolution.grid);
+        setWordPlacements(gridSolution.wordPlacements);
         setGameStarted(true);
+        // Spangram logic can be complex; for now, we assume it's one of the placed words or derived separately.
       }
     } catch (error) {
       console.error('Error fetching words:', error);
@@ -88,6 +106,12 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   };
 
   const handleLetterSelect = (cell: Cell) => {
+    // Prevent selecting letters that are already part of a found word
+    const isAlreadyFound = foundWordCells.some(foundCell => foundCell.r === cell.r && foundCell.c === cell.c);
+    if (isAlreadyFound) {
+      return; // Do not select if part of a found word
+    }
+
     setSelectedLetters(prev => {
         const alreadySelected = prev.find(s => s.r === cell.r && s.c === cell.c);
         if (alreadySelected) {
@@ -98,9 +122,19 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   };
 
   const submitSelectedWord = () => {
-    const selectedWord = selectedLetters.map(c => c.letter).join('');
-    if (wordList.includes(selectedWord) && !foundWords.includes(selectedWord)) {
+    const selectedWord = selectedLetters.map(c => c.letter).join('').toUpperCase(); // Standardize to uppercase
+    const currentWordList = wordList.map(w => w.toUpperCase()); // Standardize to uppercase for comparison
+
+    if (currentWordList.includes(selectedWord) && !foundWords.includes(selectedWord)) {
       setFoundWords(prev => [...prev, selectedWord]);
+      
+      // Add cells of the found word to foundWordCells
+      const placement = wordPlacements[selectedWord] || wordPlacements[selectedWord.toLowerCase()] || Object.values(wordPlacements).find(p => p.map(c => c.letter).join('').toUpperCase() === selectedWord);
+
+      if (placement) {
+        setFoundWordCells(prevCells => [...prevCells, ...placement]);
+      }
+
       // If the found word was the hinted word, clear the hint
       if (hintedWordDetails && hintedWordDetails.word === selectedWord) {
         setHintedWordDetails(null);
@@ -165,6 +199,7 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
               selectedLetters={selectedLetters}
               hintedCells={hintedWordDetails?.cells || []}
               isHintFullyRevealed={hintedWordDetails?.fullyRevealed || false}
+              foundWordCells={foundWordCells} // Pass down found word cells
             />
             {selectedLetters.length > 0 && (
                 <button onClick={submitSelectedWord} className="strands-submit-word-button">

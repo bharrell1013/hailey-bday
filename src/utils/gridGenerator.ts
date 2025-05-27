@@ -9,28 +9,31 @@ interface WordPlacement {
   path: Cell[];
 }
 
-const GRID_SIZE = 7; // Reduced grid size
+// GRID_SIZE is now passed as a parameter, defaulting if necessary
+const DEFAULT_GRID_SIZE = 5;
+
 const DIRECTIONS = [
-  { dr: 0, dc: 1 }, // Horizontal right
-  { dr: 1, dc: 0 }, // Vertical down
-  { dr: 1, dc: 1 }, // Diagonal down-right
-  // { dr: 0, dc: -1 }, // Horizontal left - for more complexity, add later
-  // { dr: -1, dc: 0 }, // Vertical up - for more complexity, add later
-  // { dr: 1, dc: -1 }, // Diagonal down-left
-  // { dr: -1, dc: 1 }, // Diagonal up-right
-  // { dr: -1, dc: -1 }, // Diagonal up-left
+  { dr: 0, dc: 1 },  // Horizontal right
+  { dr: 1, dc: 0 },  // Vertical down
+  { dr: 1, dc: 1 },  // Diagonal down-right
+  { dr: 0, dc: -1 }, // Horizontal left
+  { dr: -1, dc: 0 }, // Vertical up
+  { dr: 1, dc: -1 }, // Diagonal down-left
+  { dr: -1, dc: 1 }, // Diagonal up-right
+  { dr: -1, dc: -1 },// Diagonal up-left
 ];
 
-function canPlaceWord(grid: (string | null)[][], word: string, r: number, c: number, dir: { dr: number; dc: number }): Cell[] | null {
+function canPlaceWord(grid: (string | null)[][], word: string, r: number, c: number, dir: { dr: number; dc: number }, gridSize: number): Cell[] | null {
   const path: Cell[] = [];
   for (let i = 0; i < word.length; i++) {
     const nr = r + i * dir.dr;
     const nc = c + i * dir.dc;
 
-    if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) return null; // Out of bounds
+    if (nr < 0 || nr >= gridSize || nc < 0 || nc >= gridSize) return null; // Out of bounds
     
-    // If cell is occupied, it must be by the same letter (for overlapping words)
-    if (grid[nr][nc] !== null && grid[nr][nc] !== word[i]) return null; 
+    // If the cell is already occupied by any letter, we can't place our current word's letter here.
+    // This enforces that a letter cell cannot be shared between words.
+    if (grid[nr][nc] !== null) return null; 
     
     path.push({ r: nr, c: nc, letter: word[i] });
   }
@@ -43,65 +46,114 @@ function placeWordOnGrid(grid: (string | null)[][], path: Cell[]): void {
   }
 }
 
-function getRandomLetter(): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  return alphabet[Math.floor(Math.random() * alphabet.length)];
-}
+// getRandomLetter is not used if we require full coverage by words.
+// function getRandomLetter(): string {
+//   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+//   return alphabet[Math.floor(Math.random() * alphabet.length)];
+// }
 
-export const generateStrandsGrid = (words: string[]): { grid: string[][]; wordPlacements: Record<string, Cell[]>; placedWordsList: string[] } => {
-  const grid: (string | null)[][] = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
+export const generateStrandsGrid = (words: string[], rows: number = DEFAULT_GRID_SIZE, cols: number = DEFAULT_GRID_SIZE): { grid: string[][] | null; wordPlacements: Record<string, Cell[]>; placedWordsList: string[]; allCellsFilled: boolean } => {
+  const gridSize = Math.min(rows, cols); // Assuming square part for now, or adapt logic for rectangular
+  // If truly rectangular, `canPlaceWord` and loops need to use `rows` and `cols` separately.
+  // For Strands, it's usually square.
+
+  const grid: (string | null)[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(null));
   const wordPlacements: Record<string, Cell[]> = {};
-  const successfullyPlacedWords: string[] = []; // Changed from placedWords: WordPlacement[]
+  const successfullyPlacedWords: string[] = [];
+  
+  // Filter words that are too long for the grid in any direction
+  const validWords = [...words].filter(word => word.length <= gridSize);
+  const sortedWords = validWords.sort((a, b) => b.length - a.length); 
 
-  // Sort words by length, longest first - often easier to place
-  const sortedWords = [...words].sort((a, b) => b.length - a.length);
+  const MAX_PLACEMENT_PASSES = 3; 
+  let wordsToConsider = [...sortedWords]; // Start with sorted words for the first pass
 
-  for (const word of sortedWords) {
-    let placed = false;
-    // More attempts for smaller grid:
-    const attempts = GRID_SIZE * GRID_SIZE * DIRECTIONS.length * 2; 
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      const r = Math.floor(Math.random() * GRID_SIZE);
-      const c = Math.floor(Math.random() * GRID_SIZE);
-      const dir = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
-
-      const path = canPlaceWord(grid, word, r, c, dir);
-      if (path) {
-        placeWordOnGrid(grid, path);
-        wordPlacements[word] = path;
-        successfullyPlacedWords.push(word); // Add word string to the list
-        placed = true;
-        break;
+  for (let pass = 0; pass < MAX_PLACEMENT_PASSES; pass++) {
+    let placedInThisPass = false;
+    // For passes after the first, shuffle the remaining words to try different combinations
+    if (pass > 0) {
+      wordsToConsider = wordsToConsider.filter(word => !successfullyPlacedWords.includes(word));
+      // Simple shuffle algorithm (Fisher-Yates)
+      for (let i = wordsToConsider.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [wordsToConsider[i], wordsToConsider[j]] = [wordsToConsider[j], wordsToConsider[i]];
       }
     }
-    if (!placed) {
-      console.warn(`Could not place word: "${word}". It will be excluded.`);
+    
+    const currentPassAttemptList = wordsToConsider.filter(word => !successfullyPlacedWords.includes(word));
+    let unplacedFromThisPass: string[] = [];
+
+    if (currentPassAttemptList.length === 0) break;
+
+    for (const word of currentPassAttemptList) {
+      let bestPathForWord: Cell[] | null = null;
+      let maxEmptyCellsCovered = -1; // Renamed from bestPathPrimaryMetric for clarity
+
+      // Shuffle directions for each word to introduce randomness
+      const shuffledDirections = [...DIRECTIONS].sort(() => Math.random() - 0.5);
+
+      // Systematic search for placement for the current word
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          for (const dir of shuffledDirections) { // Use shuffled directions
+            const currentPath = canPlaceWord(grid, word, r, c, dir, gridSize);
+
+            if (currentPath) {
+              // Since canPlaceWord now ensures all cells in path are null,
+              // emptyCellsCovered will always be equal to currentPath.length (i.e., word.length)
+              // No need to recalculate emptyCellsCovered or overlaps here.
+              const emptyCellsCoveredByThisPath = currentPath.length;
+
+              // Simplified Heuristic: Maximize empty cells covered.
+              // (No overlaps are possible due to the new canPlaceWord logic)
+              if (bestPathForWord === null || emptyCellsCoveredByThisPath > maxEmptyCellsCovered) {
+                maxEmptyCellsCovered = emptyCellsCoveredByThisPath;
+                bestPathForWord = currentPath;
+              }
+            }
+          }
+        }
+      }
+
+      if (bestPathForWord) {
+        placeWordOnGrid(grid, bestPathForWord);
+        wordPlacements[word] = bestPathForWord;
+        successfullyPlacedWords.push(word);
+        placedInThisPass = true;
+      } else {
+        unplacedFromThisPass.push(word); // Collect words not placed in this iteration of the pass
+      }
     }
+    wordsToConsider = unplacedFromThisPass; // Next pass will consider words not placed in this one
+
+    if (!placedInThisPass && pass > 0) break; 
   }
 
-  // If very few words were placed (e.g., less than half or a minimum threshold), consider it a failure.
-  // For now, we'll proceed if at least one word is placed, but ideally, we'd have a better threshold.
-  if (successfullyPlacedWords.length === 0 && words.length > 0) {
-    console.error("Failed to place any words on the grid.");
-    // Return empty structures to indicate failure to StrandsGame
-    return { grid: [], wordPlacements: {}, placedWordsList: [] };
-  }
+  let allCellsFilled = true;
+  const finalGrid: string[][] = Array(gridSize).fill(null).map(() => Array(gridSize).fill(''));
+  let filledCellCount = 0;
 
-  // Fill remaining empty cells with random letters
-  const finalGrid: string[][] = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(''));
-  for (let r = 0; r < GRID_SIZE; r++) {
-    for (let c = 0; c < GRID_SIZE; c++) {
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
       if (grid[r][c] === null) {
-        finalGrid[r][c] = getRandomLetter();
+        finalGrid[r][c] = ''; // Represent empty cells, Strands doesn't fill with random letters
       } else {
         finalGrid[r][c] = grid[r][c]!;
+        filledCellCount++;
       }
     }
   }
-  
-  // Update wordList in StrandsGame if some words couldn't be placed
-  // For now, StrandsGame.tsx will use the initial wordList and it's up to the player to find what was placed.
-  // A better approach would be to return the list of successfully placed words here.
 
-  return { grid: finalGrid, wordPlacements, placedWordsList: successfullyPlacedWords };
+  allCellsFilled = filledCellCount === gridSize * gridSize;
+
+  if (successfullyPlacedWords.length === 0 && words.length > 0) {
+    console.error("Failed to place ANY words on the grid.");
+    return { grid: null, wordPlacements: {}, placedWordsList: [], allCellsFilled: false };
+  }
+  
+  if (!allCellsFilled) {
+    console.warn(`Grid generation did not fill all cells with words. Placed ${successfullyPlacedWords.length} words. Cells filled: ${filledCellCount}/${gridSize*gridSize}`);
+  }
+
+  return { grid: finalGrid, wordPlacements, placedWordsList: successfullyPlacedWords, allCellsFilled };
 }; 

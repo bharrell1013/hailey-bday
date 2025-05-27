@@ -13,9 +13,10 @@ interface LetterGridProps {
   // foundWordPaths?: Cell[][]; // For highlighting found words
   hintedCells: Cell[];
   isHintFullyRevealed: boolean;
+  foundWordCells: Cell[];
 }
 
-const LetterGrid: React.FC<LetterGridProps> = ({ grid, onLetterSelect, selectedLetters, hintedCells, isHintFullyRevealed }) => {
+const LetterGrid: React.FC<LetterGridProps> = ({ grid, onLetterSelect, selectedLetters, hintedCells, isHintFullyRevealed, foundWordCells }) => {
   if (!grid || grid.length === 0) {
     return <p>Loading grid...</p>;
   }
@@ -35,12 +36,15 @@ const LetterGrid: React.FC<LetterGridProps> = ({ grid, onLetterSelect, selectedL
             const isSelected = selectedLetters.some(cell => cell.r === r_idx && cell.c === c_idx);
             // const isFound = foundWordPaths?.some(path => path.some(cell => cell.r === r_idx && cell.c === c_idx));
             const isHinted = hintedCells.some(cell => cell.r === r_idx && cell.c === c_idx);
+            const isFound = foundWordCells.some(cell => cell.r === r_idx && cell.c === c_idx);
             
             let cellClassName = 'grid-cell';
-            if (isSelected) {
+            if (isFound) {
+              cellClassName += ' found';
+            } else if (isSelected) {
               cellClassName += ' selected';
             }
-            if (isHinted) {
+            if (isHinted && !isFound) {
               if (isHintFullyRevealed) {
                 cellClassName += ' hinted-fully-revealed';
                 // Optionally, find the order in the hint path to apply numbered styles
@@ -58,7 +62,7 @@ const LetterGrid: React.FC<LetterGridProps> = ({ grid, onLetterSelect, selectedL
                 key={`${r_idx}-${c_idx}`}
                 className={cellClassName}
                 onClick={() => handleCellClick(letter, r_idx, c_idx)}
-                // Add onMouseDown, onMouseEnter, onMouseUp for drag selection later
+                disabled={isFound}
               >
                 {letter}
               </button>

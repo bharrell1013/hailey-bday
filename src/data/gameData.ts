@@ -672,3 +672,18 @@ export const decorationsData: Decoration[] = [
 
 // Path Data
 // ... existing code ... 
+
+// Add near other data exports
+export const customStrandsWordLists: Record<string, string[]> = {
+  FRUIT: [
+    "APPLE", "PEAR", "GRAPE", "BERRY", "MANGO", 
+    "KIWI", "FIG", "DATE", "PLUM", "GUAVA", 
+    "LIME", "LEMON", "PEACH", "APRICOT", "CHERRY"
+    // Add more words that can help fill a 5x5 grid (25 letters)
+    // e.g., APPLE (5), PEAR (4), GRAPE (5), KIWI (4), FIG (3), PLUM (4) = 25
+  ],
+  // Add other themes here as needed, e.g.:
+  // ANIMALS: ["LION", "TIGER", "BEAR", "WOLF", ...]
+};
+
+// ... existing code ... 

@@ -113,8 +113,10 @@
 }
 
 .grid-cell.found {
-    background-color: #ffb6c1; /* LightPink - for found word paths */
-    color: white;
+  background-color: #b0e0e6; /* PowderBlue - A distinct color for found words */
+  color: #2F4F4F; /* DarkSlateGray - for text on found cells */
+  cursor: default; /* Indicate it's no longer interactive */
+  border: 2px solid #708090; /* SlateGray - border for found cells */
 }
 
 .grid-cell.hinted {
