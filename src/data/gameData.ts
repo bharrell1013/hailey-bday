@@ -196,19 +196,22 @@ export const characters: Record<string, Character> = {
     portraitFile: 'char4.png',
     dialogues: {
       greeting: [
-        "...?",
-        "...hello...?",
-        "...I'm still... working on this...",
-        "...this booth isn't... ready yet...",
-        "...but... we could still... hang out...?"
+        "...Oh... hi...",
+        "Welcome to... my little... word place...",
+        "...I try to make... word puzzles... it's fun...",
+        "...Maybe you can... find all the words...?",
+        "...Be gentle... with the letters..."
       ],
       gameWin: [
-        "...!",
-        "...wow... you did it...!"
+        "...! You... you found them all!",
+        "...That was... amazing! You're... so smart...!",
+        "...Thank you... for playing with me...",
+        "...Here... a little... something... for you..."
       ],
       gameLoss: [
-        "...",
-        "...it's okay... try again...?"
+        "...Oh... that's okay...",
+        "...Some words are... tricky... even for me...",
+        "...Want to... try again...? I don't mind..."
       ],
       fortunes: [
         "...your... future... is... hidden...",

@@ -3,6 +3,7 @@ import ThemeInput from './ThemeInput';
 import LetterGrid from './LetterGrid';
 import { fetchThemedWords } from '../../../services/wordService';
 import { generateStrandsGrid } from '../../../utils/gridGenerator';
+import { useGame } from '../../../contexts/GameContext';
 import './strandsGame.css';
 
 interface StrandsGameProps {
@@ -37,11 +38,14 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   const [gameStarted, setGameStarted] = useState<boolean>(false);
   const [spangram, setSpangram] = useState<string>(''); // Assuming one spangram for now
   const [foundWordCells, setFoundWordCells] = useState<Cell[]>([]); // To store cells of all found words
+  const [gameWon, setGameWon] = useState<boolean>(false); // Track if game has been won
 
   // Hint System State
   const [nonThemeWordsFound, setNonThemeWordsFound] = useState<string[]>([]);
   const [hintsAvailable, setHintsAvailable] = useState<number>(0);
   const [hintedWordDetails, setHintedWordDetails] = useState<null | { word: string; cells: Cell[]; fullyRevealed: boolean }>(null);
+
+  const { updateBoothState } = useGame(); // Correctly get updateBoothState
 
   const handleThemeSubmit = async (submittedTheme: string) => {
     if (!submittedTheme.trim()) {
@@ -61,6 +65,7 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
     setWordPlacements({});
     setGameStarted(false);
     setFoundWordCells([]);
+    setGameWon(false); // Reset game won state
 
     try {
       const wordsFromService = await fetchThemedWords(submittedTheme, 30, {rows: GRID_ROWS, cols: GRID_COLS});
@@ -177,10 +182,12 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
   };
 
   useEffect(() => {
-    if (wordList.length > 0 && foundWords.length === wordList.length && gameStarted) {
+    if (wordList.length > 0 && foundWords.length === wordList.length && gameStarted && !gameWon) {
       setErrorMessage(`Congratulations! You found all the words for the theme: "${theme}"!`);
+      updateBoothState(boothId, { gamePlayed: true }); // Correctly update booth state
+      setGameWon(true); // Set game as won to prevent multiple calls
     }
-  }, [foundWords, wordList, theme, gameStarted]);
+  }, [foundWords, wordList, theme, gameStarted, boothId, updateBoothState, gameWon]);
 
   return (
     <div className="strands-game-container">
@@ -233,6 +240,7 @@ const StrandsGame: React.FC<StrandsGameProps> = ({ boothId, onClose }) => {
           </>
         )}
         {errorMessage && <p className="strands-error-message">{errorMessage}</p>}
+        {gameWon && <p className="strands-success-message">You've mastered Mimikyu's Word Wonders! Well done!</p>}
         <button onClick={onClose} className="strands-close-button">Close Game</button>
       </div>
     </div>
