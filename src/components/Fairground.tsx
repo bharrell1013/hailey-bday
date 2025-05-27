@@ -5,6 +5,7 @@ import DialogueBox from './DialogueBox';
 import MemoryGame from './MemoryGame';
 import RythmGame from './RythmGame';
 import WhackABfGame from './WhackABfGame';
+import StrandsGame from './MiniGames/StrandsGame/StrandsGame'; // Ensure StrandsGame is imported
 import TowerTycoonGame from './TowerTycoonGame/TowerTycoonGame';
 import ObjectiveTracker from './ObjectiveTracker'; // Import new tracker
 import { useGame, Direction, Position, MiniGame } from '../contexts/GameContext';
@@ -163,13 +164,15 @@ const Fairground: React.FC<FairgroundProps> = () => {
     setActiveMiniGame // Destructure setActiveMiniGame
   } = useGame();
   
-  const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false);
-  const [isRythmGameOpen, setIsRythmGameOpen] = useState(false);
-  const [isWhackABfGameOpen, setIsWhackABfGameOpen] = useState(false);
   const [currentGameBoothId, setCurrentGameBoothId] = useState<string | null>(null);
   const [junimoFeedback, setJunimoFeedback] = useState<{ id: string; image: string; name: string; position: Position } | null>(null); // Added state for Junimo collection feedback
   const [showTownSquarePrompt, setShowTownSquarePrompt] = useState(false); // For the prompt modal
   const [townSquarePromptShown, setTownSquarePromptShown] = useState(false); // To ensure prompt shows once
+
+  const [isMemoryGameOpen, setIsMemoryGameOpen] = useState(false); // RESTORED
+  const [isRythmGameOpen, setIsRythmGameOpen] = useState(false); // RESTORED
+  const [isWhackABfGameOpen, setIsWhackABfGameOpen] = useState(false); // RESTORED
+  const [isStrandsGameOpen, setIsStrandsGameOpen] = useState(false); // ADDED for StrandsGame
 
   // State for dynamically placed Junimos
   interface PlacedJunimo extends JunimoDefinition {
@@ -1130,30 +1133,30 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // --- Mini Game Handling ---
   const handleOpenMiniGame = useCallback((boothId: string) => {
     const booth = booths[boothId as keyof typeof booths]; 
-    if (!booth || !booth.miniGameType) { // Ensure booth and miniGameType exist
+    if (!booth || !booth.miniGameType) { 
       console.error(`Booth with id ${boothId} not found or has no miniGameType.`);
-      setActiveMiniGame(null); // Ensure it's reset if booth is invalid
+      setActiveMiniGame(null); 
       return;
     }
     
-    // Set the active minigame in the context
     setActiveMiniGame({ type: booth.miniGameType, boothId: booth.id });
-    
     setCurrentGameBoothId(boothId); 
 
-    setIsMemoryGameOpen(booth.miniGameType === 'MemoryGame'); 
-    setIsRythmGameOpen(booth.miniGameType === 'RythmGame');
-    setIsWhackABfGameOpen(booth.miniGameType === 'whackABF');
+    setIsMemoryGameOpen(booth.miniGameType === 'MemoryGame'); // RESTORED
+    setIsRythmGameOpen(booth.miniGameType === 'RythmGame'); // RESTORED
+    setIsWhackABfGameOpen(booth.miniGameType === 'whackABF'); // RESTORED
+    setIsStrandsGameOpen(booth.miniGameType === 'strands'); // ADDED for StrandsGame
 
-  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setActiveMiniGame]);
+  }, [setCurrentGameBoothId, setActiveMiniGame, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setIsStrandsGameOpen ]); // Adjusted dependencies
 
   const handleCloseMiniGame = useCallback(() => {
-    setActiveMiniGame(null); // Reset the active minigame in the context
+    setActiveMiniGame(null); 
     setCurrentGameBoothId(null);
-    setIsMemoryGameOpen(false);
-    setIsRythmGameOpen(false);
-    setIsWhackABfGameOpen(false);
-  }, [setCurrentGameBoothId, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setActiveMiniGame]);
+    setIsMemoryGameOpen(false); // RESTORED
+    setIsRythmGameOpen(false); // RESTORED
+    setIsWhackABfGameOpen(false); // RESTORED
+    setIsStrandsGameOpen(false); // ADDED for StrandsGame
+  }, [setCurrentGameBoothId, setActiveMiniGame, setIsMemoryGameOpen, setIsRythmGameOpen, setIsWhackABfGameOpen, setIsStrandsGameOpen]); // Adjusted dependencies
 
   // Create booth elements from the game data
   const boothElements = useMemo(() => Object.values(booths).map((booth) => (
@@ -1634,10 +1637,19 @@ const Fairground: React.FC<FairgroundProps> = () => {
         />
       )}
 
-      {/* Tower Tycoon Game Modal */} 
+      {/* Strands Game Modal */} {/* ADDED BLOCK START */}
+      {isStrandsGameOpen && currentGameBoothId && (
+        <StrandsGame 
+          boothId={currentGameBoothId} 
+          onClose={handleCloseMiniGame} 
+        />
+      )}
+      {/* ADDED BLOCK END */}
+
+      {/* Tower Tycoon Game Modal */}
       {currentGameBoothId && booths[currentGameBoothId as keyof typeof booths]?.miniGameType === 'TowerTycoonGame' && (
         <TowerTycoonGame 
-          key={currentGameBoothId} // Key is important for ensuring a fresh state if ID changes
+          key={currentGameBoothId} 
           boothId={currentGameBoothId} 
           onClose={handleCloseMiniGame} 
         />

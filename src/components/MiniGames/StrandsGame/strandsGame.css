@@ -1,0 +1,199 @@
+.strands-game-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.75);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000; /* Ensure it's above other content */
+}
+
+.strands-game-popup {
+  background-color: #fff8dc; /* Cornsilk - Stardew-like color */
+  padding: 25px;
+  border-radius: 15px;
+  border: 5px solid #8b4513; /* SaddleBrown - rustic border */
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+  text-align: center;
+  max-width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  color: #5c3c10; /* Dark brown text for contrast */
+}
+
+.strands-game-popup h2 {
+  color: #8b0000; /* DarkRed */
+  margin-top: 0;
+}
+
+.strands-game-popup h3 {
+  color: #228B22; /* ForestGreen */
+}
+
+.theme-input-form label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: bold;
+}
+
+.theme-input-form input[type="text"] {
+  padding: 10px;
+  border: 2px solid #b8860b; /* DarkGoldenRod */
+  border-radius: 5px;
+  margin-right: 10px;
+  width: calc(100% - 120px); /* Adjust based on button width */
+  max-width: 300px;
+}
+
+.theme-input-form button,
+.strands-close-button,
+.strands-submit-word-button {
+  padding: 10px 15px;
+  background-color: #deb887; /* BurlyWood */
+  border: 2px solid #8b4513; /* SaddleBrown */
+  color: #5c3c10;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background-color 0.2s;
+}
+
+.theme-input-form button:hover,
+.strands-close-button:hover,
+.strands-submit-word-button:hover {
+  background-color: #cd853f; /* Peru */
+}
+
+.theme-input-form button:disabled {
+  background-color: #ccc;
+  border-color: #aaa;
+  cursor: not-allowed;
+}
+
+.letter-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-size, 8), 40px); /* Default 8x8, adjust cell size as needed */
+  grid-template-rows: repeat(var(--grid-size, 8), 40px);
+  gap: 5px;
+  margin: 20px auto;
+  justify-content: center;
+}
+
+.grid-row {
+    display: contents; /* Allows direct grid item behavior for buttons */
+}
+
+.grid-cell {
+  width: 40px;
+  height: 40px;
+  background-color: #fffacd; /* LemonChiffon */
+  border: 2px solid #daa520; /* GoldenRod */
+  border-radius: 5px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 1.2em;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.1s;
+  color: #5c3c10;
+}
+
+.grid-cell:hover {
+  background-color: #eee8aa; /* PaleGoldenRod */
+}
+
+.grid-cell.selected {
+  background-color: #90ee90; /* LightGreen */
+  color: white;
+  transform: scale(1.1);
+}
+
+.grid-cell.found {
+    background-color: #ffb6c1; /* LightPink - for found word paths */
+    color: white;
+}
+
+.grid-cell.hinted {
+  border: 3px dashed #1e90ff; /* DodgerBlue, dashed border */
+  background-color: #add8e6; /* LightBlue, slightly different background */
+}
+
+.grid-cell.hinted-fully-revealed {
+  background-color: #1e90ff; /* DodgerBlue */
+  color: white;
+  border: 3px solid #0000cd; /* MediumBlue, solid border */
+  /* Add a transition for numbers appearing if you implement ordered hints */
+}
+
+/* Styles for hint section */
+.strands-hint-section {
+  margin-top: 20px;
+  padding: 10px;
+  background-color: #f5f5dc; /* Beige */
+  border-radius: 8px;
+  border: 2px solid #ccc1a3; /* Lighter brown border */
+}
+
+.strands-hint-button {
+  padding: 8px 12px;
+  background-color: #6495ed; /* CornflowerBlue */
+  border: 2px solid #4169e1; /* RoyalBlue */
+  color: white;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background-color 0.2s;
+  margin-top: 5px;
+}
+
+.strands-hint-button:hover {
+  background-color: #4169e1; /* RoyalBlue */
+}
+
+.strands-hint-button:disabled {
+  background-color: #b0c4de; /* LightSteelBlue */
+  border-color: #778899; /* LightSlateGray */
+  color: #333;
+  cursor: not-allowed;
+}
+
+.strands-hint-active-message {
+  margin-top: 10px;
+  font-style: italic;
+  color: #4682b4; /* SteelBlue */
+}
+
+.strands-error-message {
+  color: #dc143c; /* Crimson */
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+.strands-close-button {
+  margin-top: 20px;
+}
+
+.strands-submit-word-button {
+    margin-top: 15px;
+    background-color: #90ee90; /* LightGreen */
+}
+
+.strands-game-popup ul {
+    list-style-type: none;
+    padding: 0;
+}
+
+.strands-game-popup li {
+    background-color: #f0e68c; /* Khaki */
+    padding: 5px;
+    margin: 5px 0;
+    border-radius: 3px;
+    border: 1px solid #b8860b;
+}
+
+/* For dynamic grid size - set CSS variable in LetterGrid component if needed */
+/* Example in JS: letterGridElement.style.setProperty('--grid-size', desiredSize); */ 

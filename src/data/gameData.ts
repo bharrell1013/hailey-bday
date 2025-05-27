@@ -38,11 +38,11 @@ export const booths = {
   // Placeholder Booth 2 (derived from original booth2)
   placeholderBooth2: { 
     id: 'placeholderBooth2',
-    name: "Under Construction", 
+    name: "Mimikyu's Word Wonders", // Updated name
     position: { x: 400, y: 600 }, // Original position: { x: 800, y: 600 } - MOVED
     characterId: 'mimikyu', 
-    miniGameType: 'placeholder',
-    rewardItemId: null
+    miniGameType: 'strands', // Updated miniGameType
+    rewardItemId: 'rareCandy' // Let's give a placeholder reward for now
   },
 };
 

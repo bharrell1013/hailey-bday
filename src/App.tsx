@@ -9,6 +9,7 @@ import Inventory from './components/Inventory';
 import MemoryGame from './components/MemoryGame';
 import RythmGame from './components/RythmGame';
 import WhackABfGame from './components/WhackABfGame';
+import StrandsGame from './components/MiniGames/StrandsGame/StrandsGame';
 import { PlayerProvider, usePlayer } from './contexts/PlayerContext';
 import { GameStateProvider, useGameState } from './contexts/GameStateContext';
 import { booths as boothData, characters as characterData, items as itemData, fortunes as fortuneData, Character } from './data/gameData';
@@ -27,33 +28,31 @@ const AppContent: React.FC = () => {
     setInteractingCharacter(null);
   };
 
-  const renderMiniGame = () => {
-    if (!activeMiniGame) return null;
-
-    const gameProps = { 
-      boothId: activeMiniGame.boothId, // Ensure this matches type if RythmGame expects string
-      onClose: handleCloseMiniGame 
-    };
-
-    switch (activeMiniGame.type) {
-      case 'slingshot':
-        return <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'white', padding: '20px', borderRadius: '10px' }}>Slingshot game coming soon! <button onClick={handleCloseMiniGame}>Close</button></div>;
-      case 'fishing':
-        return <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'white', padding: '20px', borderRadius: '10px' }}>Fishing game coming soon! <button onClick={handleCloseMiniGame}>Close</button></div>;
-      case 'MemoryGame':
-        // Assuming MemoryGame boothId is string, if not, needs conversion or type adjustment
-        return <MemoryGame {...gameProps} boothId={String(activeMiniGame.boothId)} />;
-      case 'RythmGame':
-        return <RythmGame {...gameProps} />;
-      case 'whackABF':
-         // Assuming WhackABfGame boothId is string, if not, needs conversion or type adjustment
-        return <WhackABfGame {...gameProps} boothId={String(activeMiniGame.boothId)} />;
-      case 'fortune':
-        return <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'white', padding: '20px', borderRadius: '10px' }}>Fortune game coming soon! <button onClick={handleCloseMiniGame}>Close</button></div>;
-      default:
-        return null;
-    }
-  };
+  // const renderMiniGame = () => { // Entire function commented out
+  //   if (!activeMiniGame) return null;
+  //   const gameProps = { 
+  //     boothId: activeMiniGame.boothId, 
+  //     onClose: handleCloseMiniGame 
+  //   };
+  //   switch (activeMiniGame.type) {
+  //     case 'slingshot':
+  //       return <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'white', padding: '20px', borderRadius: '10px' }}>Slingshot game coming soon! <button onClick={handleCloseMiniGame}>Close</button></div>;
+  //     case 'fishing':
+  //       return <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'white', padding: '20px', borderRadius: '10px' }}>Fishing game coming soon! <button onClick={handleCloseMiniGame}>Close</button></div>;
+  //     case 'MemoryGame':
+  //       return <MemoryGame {...gameProps} boothId={String(activeMiniGame.boothId)} />;
+  //     case 'RythmGame':
+  //       return <RythmGame {...gameProps} />;
+  //     case 'whackABF':
+  //       return <WhackABfGame {...gameProps} boothId={String(activeMiniGame.boothId)} />;
+  //     case 'fortune':
+  //       return <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'white', padding: '20px', borderRadius: '10px' }}>Fortune game coming soon! <button onClick={handleCloseMiniGame}>Close</button></div>;
+  //     case 'strands':
+  //       return <StrandsGame {...gameProps} />;
+  //     default:
+  //       return null;
+  //   }
+  // };
 
   return (
     <div className="App">
@@ -62,7 +61,7 @@ const AppContent: React.FC = () => {
       </header>
       <main>
         <Fairground setActiveMiniGame={setActiveMiniGame} setInteractingCharacter={setInteractingCharacter} />
-        {renderMiniGame()}
+        {/* {renderMiniGame()} */} {/* Call to renderMiniGame commented out */}
       </main>
       <footer>
         <p>Made with ❤️ for you!</p>
