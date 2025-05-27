@@ -23,7 +23,7 @@ const DialogueBox: React.FC = () => {
     // Check if the portrait file exists
     try {
       // This might throw an error if the file doesn't exist
-      const portraitPath = require(`../assets/portraits/${character.portraitFile}`);
+      const portraitPath = require(`../assets/sprites/${character.portraitFile}`);
       setPortraitSrc(portraitPath);
       
       const img = new Image();
@@ -166,8 +166,12 @@ const DialogueBox: React.FC = () => {
             src={portraitSrc}
             alt={dialogue.speaker}
             style={{
-              maxWidth: '100%',
-              maxHeight: '100%',
+              width: '100%',
+              height: '150%',
+              objectFit: 'cover',
+              objectPosition: 'center top',
+              position: 'absolute',
+              top: '0',
             }}
           />
         ) : (

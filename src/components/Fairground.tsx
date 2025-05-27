@@ -112,6 +112,10 @@ const ME_NPC_ID = 'me_npc'; // ID for your NPC
 
 const STONE_PATH_TEXTURE_INDEX_START = 4; // Assuming the stone path textures start after dirt and gravel (2+2)
 
+// --- NEW: Define IDs and count for roaming NPCs ---
+const ROAMING_NPC_IDS = ['hellokitty', 'kuromi', 'cinnamoroll', 'toga', 'taylor']; // Corrected Cinnamoroll ID
+const NUM_ROAMING_NPCS_TO_SPAWN = ROAMING_NPC_IDS.length; // Spawn all defined roaming NPCs
+
 // --- Helper: checkCollision (defined at module scope) ---
 const checkCollision = (rect1: { x: number, y: number, width: number, height: number }, rect2: { x: number, y: number, width: number, height: number }): boolean => {
   if (!rect1 || !rect2 || rect1.width === undefined || rect1.height === undefined || rect2.width === undefined || rect2.height === undefined) {
@@ -189,6 +193,15 @@ const Fairground: React.FC<FairgroundProps> = () => {
   }
   const [placedFlowers, setPlacedFlowers] = useState<PlacedFlower[]>([]);
 
+  // --- NEW: State for dynamically placed Roaming NPCs ---
+  interface PlacedRoamingNPC {
+    characterId: string;
+    position: Position;
+    width: number; // Should be NPC_WIDTH
+    height: number; // Should be NPC_HEIGHT
+  }
+  const [placedRoamingNPCs, setPlacedRoamingNPCs] = useState<PlacedRoamingNPC[]>([]);
+
   const keysPressed = useRef<Set<string>>(new Set());
   const animationFrameId = useRef<number | null>(null);
   
@@ -240,6 +253,13 @@ const Fairground: React.FC<FairgroundProps> = () => {
       width: TREE_STUMP_COLLISION_WIDTH,
       height: TREE_STUMP_COLLISION_HEIGHT,
     })),
+    // --- NEW: Add roaming NPCs to collidable objects ---
+    ...placedRoamingNPCs.map(npc => ({
+      x: npc.position.x,
+      y: npc.position.y,
+      width: npc.width,
+      height: npc.height,
+    })),
     // Flowers (now from placedFlowers state) - REMOVED FROM COLLIDABLE OBJECTS
     // ...placedFlowers.map(flower => ({
     //   x: flower.position.x,
@@ -247,7 +267,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     //   width: FLOWER_RENDER_WIDTH, // Use render width for collision
     //   height: FLOWER_RENDER_HEIGHT, // Use render height for collision
     // })),
-  ], [placedJunimos, junimosFound, placedTrees, placedFlowers]); // booths are static
+  ], [placedJunimos, junimosFound, placedTrees, placedFlowers, placedRoamingNPCs]); // booths are static, added placedRoamingNPCs
 
   // Calculate the actual world area being displayed due to zoom
   const displayAreaWidth = viewportSize.width / ZOOM_FACTOR;
@@ -529,13 +549,119 @@ const Fairground: React.FC<FairgroundProps> = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [worldSize.width, worldSize.height, placedTrees, placedFlowers]); // Depends on world size, trees, and flowers
   
+  // --- NEW: useEffect for Roaming NPCs (Restored) ---
+  useEffect(() => {
+    console.log("Placing roaming NPCs...");
+    const staticObstacles: Obstacle[] = [
+      ...Object.values(booths).map(b => ({ ...b.position, width: BOOTH_WIDTH, height: BOOTH_HEIGHT, id: `booth-${b.id}` })),
+      ...pathSegments.filter(p => p.rect).map(p => ({ ...p.rect, isPath: true, id: `path-${p.id}` })),
+      ...newDecorations.map(d => ({ ...d.position, width: d.width, height: d.height, id: `decor-${d.id}` }))
+    ];
+
+    const tempPlacedRoamingNPCs: PlacedRoamingNPC[] = [];
+    const maxAttemptsPerNpc = 50; 
+
+    const shuffledRoamingNpcIds = [...ROAMING_NPC_IDS].sort(() => 0.5 - Math.random());
+    const npcIdsToSpawn = shuffledRoamingNpcIds.slice(0, NUM_ROAMING_NPCS_TO_SPAWN);
+
+    npcIdsToSpawn.forEach(npcId => {
+      let placed = false;
+      for (let attempt = 0; attempt < maxAttemptsPerNpc; attempt++) {
+        const potentialX = Math.random() * (worldSize.width - NPC_WIDTH);
+        const potentialY = Math.random() * (worldSize.height - NPC_HEIGHT);
+        const npcRect = { x: potentialX, y: potentialY, width: NPC_WIDTH, height: NPC_HEIGHT };
+
+        let collision = false;
+        // Check collision with static obstacles (booths, paths, decorations)
+        for (const obs of staticObstacles) {
+          if (checkCollision(npcRect, obs)) {
+            collision = true; break;
+          }
+        }
+        if (collision) continue;
+
+        // Check collision with placed trees (stumps)
+        for (const tree of placedTrees) {
+          const treeStumpCollider = {
+            x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
+            y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
+            width: TREE_STUMP_COLLISION_WIDTH,
+            height: TREE_STUMP_COLLISION_HEIGHT
+          };
+          if (checkCollision(npcRect, treeStumpCollider)) {
+            collision = true; break;
+          }
+        }
+        if (collision) continue;
+
+        // Check collision with placed Junimos (uncollected)
+        for (const junimo of placedJunimos) {
+            if (!junimosFound.includes(junimo.id)) {
+                const junimoCollider = { x: junimo.position.x, y: junimo.position.y, width: junimo.width, height: junimo.height };
+                if (checkCollision(npcRect, junimoCollider)) {
+                    collision = true; break;
+                }
+            }
+        }
+        if (collision) continue;
+
+        // Check collision with other already placed roaming NPCs in this batch
+        for (const pNpc of tempPlacedRoamingNPCs) {
+          if (checkCollision(npcRect, { x: pNpc.position.x, y: pNpc.position.y, width: pNpc.width, height: pNpc.height })) {
+            collision = true; break;
+          }
+        }
+        if (collision) continue;
+        
+        // Check collision with fixed booth NPCs (if not in final scene)
+        if (!finalSceneActive) {
+            for (const booth of Object.values(booths)) {
+                const fixedNpcRect = { x: booth.position.x + 7, y: booth.position.y - 80, width: NPC_WIDTH, height: NPC_HEIGHT }; 
+                if (checkCollision(npcRect, fixedNpcRect)) {
+                    collision = true; break;
+                }
+            }
+        }
+        if (collision) continue;
+
+        if (!collision) {
+          tempPlacedRoamingNPCs.push({
+            characterId: npcId,
+            position: { x: potentialX, y: potentialY },
+            width: NPC_WIDTH, 
+            height: NPC_HEIGHT,
+          });
+          placed = true;
+          break; 
+        }
+      }
+      if (!placed) console.warn(`Could not place roaming NPC ${npcId} after ${maxAttemptsPerNpc} attempts.`);
+    });
+
+    setPlacedRoamingNPCs(tempPlacedRoamingNPCs);
+    console.log(`Placed ${tempPlacedRoamingNPCs.length} roaming NPCs out of ${npcIdsToSpawn.length} desired.`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldSize.width, worldSize.height, placedTrees, placedJunimos, finalSceneActive, junimosFound]); // Restored dependencies
+
   // useEffect for Player Spawn Collision Check
   useEffect(() => {
-    // This effect should run after trees and junimos have been placed.
-    // Ensure placedJunimos and placedTrees are populated before this runs.
-    if (placedTrees.length === 0 && placedJunimos.length === 0) return; // Don't run if elements aren't placed yet
+    let allExpectedElementsPlaced = true;
+    if (NUM_TREES > 0 && placedTrees.length === 0) {
+      allExpectedElementsPlaced = false;
+    }
+    if (junimoDefinitions.length > 0 && placedJunimos.length === 0) {
+      allExpectedElementsPlaced = false;
+    }
+    if (NUM_ROAMING_NPCS_TO_SPAWN > 0 && ROAMING_NPC_IDS.length > 0 && placedRoamingNPCs.length === 0) {
+      allExpectedElementsPlaced = false;
+    }
 
-    console.log("Checking player spawn collision...");
+    if (!allExpectedElementsPlaced) {
+      // console.log("Player spawn check deferred: dynamic elements not yet placed.");
+      return; // Wait until all expected dynamic elements have been processed
+    }
+
+    console.log("Checking player spawn collision (all expected elements processed)...");
     const finalCollidableObjectsForSpawnCheck = [
       ...Object.values(booths).map(booth => ({
         x: booth.position.x, y: booth.position.y, width: BOOTH_WIDTH, height: BOOTH_HEIGHT,
@@ -550,6 +676,10 @@ const Fairground: React.FC<FairgroundProps> = () => {
         x: tree.position.x + (TREE_SPRITE_BASE_WIDTH - TREE_STUMP_COLLISION_WIDTH) / 2,
         y: tree.position.y + (TREE_SPRITE_BASE_HEIGHT - TREE_STUMP_COLLISION_HEIGHT) - 10,
         width: TREE_STUMP_COLLISION_WIDTH, height: TREE_STUMP_COLLISION_HEIGHT,
+      })),
+      // --- UPDATED: Add roaming NPCs to spawn check ---
+      ...placedRoamingNPCs.map(npc => ({
+        x: npc.position.x, y: npc.position.y, width: npc.width, height: npc.height,
       })),
     ];
 
@@ -566,7 +696,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       setPlayerPosition(SAFE_SPAWN_POSITION);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placedTrees, placedJunimos, playerPosition.x, playerPosition.y, junimosFound]); // Rerun if player position changes (e.g. from initial load) or found junimos (less critical here but keeps it consistent)
+  }, [placedTrees, placedJunimos, placedRoamingNPCs, playerPosition.x, playerPosition.y, junimosFound, setPlayerPosition]); // Added setPlayerPosition to deps
 
   // Effect to show Town Square prompt once when unlocked
   useEffect(() => {
@@ -1048,86 +1178,98 @@ const Fairground: React.FC<FairgroundProps> = () => {
   const npcElements = useMemo(() => {
     let elements: JSX.Element[] = [];
 
-    // Regular booth NPCs (only if final scene is not active OR if they shouldn't disappear)
-    // For now, let's assume they disappear from original spots when final scene is active.
+    // Regular booth NPCs (only if final scene is not active)
     if (!finalSceneActive) {
-      elements = Object.values(booths).map((booth) => {
+      const boothNpcElements = Object.values(booths).map((booth) => {
         const npcData = characters[booth.characterId];
         if (!npcData) return null;
 
         const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
-        const npcActualY = booth.position.y - 80; // This is the top of the NPC
-        const npcBaseY = npcActualY + NPC_HEIGHT; // This is the bottom of the NPC
+        const npcActualY = booth.position.y - 80; 
+        const npcBaseY = npcActualY + NPC_HEIGHT; 
         const dynamicZIndex = playerFeetY <= npcBaseY ? 6 : 4;
 
         return (
           <NPC
-            key={`npc-${booth.id}`}
+            key={`npc-booth-${booth.id}`}
             characterId={booth.characterId}
-            boothId={booth.id}
+            boothId={booth.id} // Pass boothId for booth NPCs
             position={{
-              x: booth.position.x, 
-              y: booth.position.y - 80,
+              x: booth.position.x + 7, 
+              y: npcActualY,
             }}
             styleProps={{ zIndex: dynamicZIndex }}
           />
         );
-      }).filter(Boolean) as JSX.Element[]; // Filter out nulls
+      }).filter(Boolean) as JSX.Element[];
+      elements = elements.concat(boothNpcElements);
+
+      // --- NEW: Render Roaming NPCs (if not in final scene) ---
+      placedRoamingNPCs.forEach(npc => {
+        const npcData = characters[npc.characterId];
+        if (!npcData) return; 
+
+        const playerFeetY = playerPosition.y + AVATAR_HEIGHT;
+        const npcBaseY = npc.position.y + npc.height;
+        const dynamicZIndex = playerFeetY <= npcBaseY ? 6 : 4; 
+
+        elements.push(
+          <NPC
+            key={`npc-roaming-${npc.characterId}`}
+            characterId={npc.characterId}
+            position={npc.position}
+            // No boothId for roaming NPCs
+            styleProps={{ zIndex: dynamicZIndex }}
+          />
+        );
+      });
     }
 
     // NPCs in Town Square for the final scene
     if (finalSceneActive) {
       const finalSceneNpcPositions: Record<string, Position> = {
-        [ME_NPC_ID]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 30 }, // Centered, slightly lower
-        // Levi, Megumi, Bakugo in an arc
-        [characters.levi.id]: { x: TS_X + TS_WIDTH / 2 - 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 }, // Levi (left-ish, adjusted further)
-        [characters.megumi.id]: { x: TS_X + TS_WIDTH / 2 + 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },    // Megumi (right-ish, adjusted further)
-        [characters.bakugo.id]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 110 - NPC_HEIGHT / 2 },   // Bakugo (top-center of arc, adjusted further)
-        [characters.mimikyu.id]: { x: TS_X + TS_WIDTH / 2 - 150 - NPC_WIDTH /2, y: TS_Y + TS_HEIGHT /2 -0 - NPC_HEIGHT /2}, // Mimikyu far left middle
-        [characters.sofie.id]: { x: TS_X + TS_WIDTH / 2 + 150 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 } // Sofie far right middle
+        [ME_NPC_ID]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 + 30 },
+        [characters.levi.id]: { x: TS_X + TS_WIDTH / 2 - 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },
+        [characters.megumi.id]: { x: TS_X + TS_WIDTH / 2 + 100 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 70 - NPC_HEIGHT / 2 },
+        [characters.bakugo.id]: { x: TS_X + TS_WIDTH / 2 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - 110 - NPC_HEIGHT / 2 },
+        [characters.mimikyu.id]: { x: TS_X + TS_WIDTH / 2 - 150 - NPC_WIDTH /2, y: TS_Y + TS_HEIGHT /2 -0 - NPC_HEIGHT /2},
+        [characters.sofie.id]: { x: TS_X + TS_WIDTH / 2 + 150 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 },
+        // --- UPDATED: Optionally add roaming NPCs to final scene here by defining their positions ---
+        // Example: If you want Hello Kitty to also be in the final scene:
+        // [characters.hellokitty.id]: { x: TS_X + TS_WIDTH / 2 - 180 - NPC_WIDTH / 2, y: TS_Y + TS_HEIGHT / 2 - NPC_HEIGHT / 2 },
       };
 
-      // Add "ME_NPC_ID"
-      if (characters[ME_NPC_ID]) {
+      const uniqueCharacterIdsInScene = new Set<string>();
+      elements = []; // Reset elements for final scene, as roaming NPCs aren't part of it by default
+
+      // Add ME_NPC_ID first if defined
+      if (characters[ME_NPC_ID] && finalSceneNpcPositions[ME_NPC_ID]) {
         elements.push(
           <NPC
             key={`npc-${ME_NPC_ID}-final`}
             characterId={ME_NPC_ID}
             position={finalSceneNpcPositions[ME_NPC_ID]}
-            styleProps={{ zIndex: 6 }} // Ensure prominent Z-index
+            styleProps={{ zIndex: 6 }} 
           />
         );
+        uniqueCharacterIdsInScene.add(ME_NPC_ID);
       }
 
-      // Add booth NPCs to town square (ensure unique rendering for characters like Megumi)
-      const uniqueCharacterIdsInScene = new Set<string>();
-      uniqueCharacterIdsInScene.add(ME_NPC_ID);
-
-      Object.values(booths).forEach(booth => {
-        // Ensure the character has a defined position for the final scene AND hasn't been added yet.
-        // This correctly handles cases like Bakugo (placeholder NPCs) vs. specific characters like Megumi/Levi.
-        if (characters[booth.characterId] && finalSceneNpcPositions[booth.characterId] && !uniqueCharacterIdsInScene.has(booth.characterId)) {
-          elements.push(
-            <NPC
-              key={`npc-${booth.characterId}-final-${booth.id}`}
-              characterId={booth.characterId}
-              position={finalSceneNpcPositions[booth.characterId]}
-              styleProps={{ zIndex: 5 }}
-            />
-          );
-          uniqueCharacterIdsInScene.add(booth.characterId);
-        }
-      });
-
-      // Revised logic to add NPCs based on finalSceneNpcPositions keys, ensuring no duplicates
+      // Iterate over all characters defined in finalSceneNpcPositions
       for (const charId in finalSceneNpcPositions) {
         if (charId !== ME_NPC_ID && characters[charId] && !uniqueCharacterIdsInScene.has(charId)) {
+          const isBoothChar = Object.values(booths).some(b => b.characterId === charId);
+          const isRoamingChar = ROAMING_NPC_IDS.includes(charId); // Check if it's one of the roaming types
+          const keySuffix = isBoothChar ? `-final-booth-${charId}` : 
+                            isRoamingChar ? `-final-roaming-${charId}` : `-final-direct-${charId}`;
+          
           elements.push(
             <NPC
-              key={`npc-${charId}-final-direct`}
+              key={`npc${keySuffix}`}
               characterId={charId}
               position={finalSceneNpcPositions[charId]}
               styleProps={{ zIndex: 5 }}
+              // boothId is not applicable for final scene NPCs unless they are specifically tied to a booth action there
             />
           );
           uniqueCharacterIdsInScene.add(charId);
@@ -1135,8 +1277,8 @@ const Fairground: React.FC<FairgroundProps> = () => {
       }
     }
     return elements;
-  }, [booths, playerPosition.y, AVATAR_HEIGHT, finalSceneActive, setFinalSceneActive]); // Dependencies updated in previous step, ensure they are correct
-
+  }, [booths, playerPosition, AVATAR_HEIGHT, finalSceneActive, placedRoamingNPCs, characters, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT, ME_NPC_ID]);
+  
   // Create Junimo elements
   const junimoElements = useMemo(() => {
     let elements: JSX.Element[] = [];
@@ -1273,6 +1415,30 @@ const Fairground: React.FC<FairgroundProps> = () => {
     );
   }), [booths, boothStates, minimapScale]);
 
+  // --- NEW: Roaming NPC indicators on minimap ---
+  const roamingNpcIndicators = useMemo(() => placedRoamingNPCs.map((npc) => {
+    // Potentially use character data to give unique colors if desired
+    // const characterData = characters[npc.characterId];
+    // const color = characterData ? getCharacterColorById(npc.characterId) : '#FF00FF'; // Default to magenta
+
+    return (
+      <div
+        key={`minimap-roaming-${npc.characterId}`}
+        style={{
+          position: 'absolute',
+          top: `${npc.position.y * minimapScale}px`,
+          left: `${npc.position.x * minimapScale}px`,
+          width: '6px', // Smaller dot for NPCs
+          height: '6px',
+          backgroundColor: '#FF00FF', // Bright magenta for visibility
+          borderRadius: '50%',
+          transform: 'translate(-50%, -50%)',
+          zIndex: 4, // Slightly above booth indicators if needed, or same (3)
+        }}
+      />
+    );
+  }), [placedRoamingNPCs, minimapScale]);
+
   return (
     <div className="fairground" style={fairgroundStyle}>
       <div className="world" style={worldStyle}>
@@ -1396,6 +1562,9 @@ const Fairground: React.FC<FairgroundProps> = () => {
           {/* Booth indicators */}
           {boothIndicators}
           
+          {/* --- NEW: Roaming NPC indicators --- */}
+          {roamingNpcIndicators}
+
           {/* Viewport indicator */}
           <div style={viewportIndicatorStyle}></div>
           

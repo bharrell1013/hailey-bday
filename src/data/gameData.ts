@@ -269,9 +269,9 @@ export const characters: Record<string, Character> = {
   // Placeholder for "Me" NPC for the final scene
   me_npc: {
     id: 'me_npc',
-    name: 'Bailey', // Your name or a nickname
-    spriteFile: 'char6.png', // Placeholder sprite, create this asset
-    portraitFile: 'char6.png', // Placeholder portrait, create this asset
+    name: 'Hailey', // CHANGE THIS TO YOUR NAME!
+    spriteFile: 'char6.png', // Placeholder, you can change this
+    portraitFile: 'char6.png', // Placeholder, you can change this
     dialogues: {
       greeting: ["Hey! You made it!"], // Initial greeting in town square
       finalDialogue: [
@@ -284,20 +284,101 @@ export const characters: Record<string, Character> = {
       ] // Triggered by interaction when conditions are met
     }
   },
-  // You can add more characters following the same structure
-  /*
-  character2: {
-    id: 'character2',
-    name: 'Another Character',
-    spriteFile: 'char2.png',
-    portraitFile: 'char2.png',
+  hellokitty: {
+    id: 'hellokitty',
+    name: 'Hello Kitty',
+    spriteFile: 'hellokitty.png',
+    portraitFile: 'hellokitty.png',
     dialogues: {
-      greeting: ["Hello there!", "Welcome to my booth!"],
-      gameWin: ["Congratulations! Here's your prize."],
-      gameLoss: ["Better luck next time!"]
+      greeting: [
+        "Hello there! Welcome to the fair!",
+        "It's so nice to see you here!",
+        "I hope you're having a wonderful day filled with joy!",
+        "Remember, you can never have too many friends!",
+        "Let's make some happy memories together!"
+      ],
+      finalSceneGreeting: [
+        "It's so lovely to celebrate with Hailey!",
+        "What a wonderful party!"
+      ]
     }
   },
-  */
+  kuromi: {
+    id: 'kuromi',
+    name: 'Kuromi',
+    spriteFile: 'kuromi.PNG',
+    portraitFile: 'kuromi.PNG',
+    dialogues: {
+      greeting: [
+        "Hmph. So you're here too.",
+        "Don't get in my way, I'm looking for Baku!",
+        "This fair is... tolerable, I guess. For a bunch of goody-two-shoes.",
+        "If you see My Melody, tell her I'm not interested in her cutesy stuff.",
+        "Whatever. Just don't expect me to be all smiles and sunshine."
+      ],
+      finalSceneGreeting: [
+        "Heh, this party isn't half bad.",
+        "Even a punk like me can enjoy a good celebration sometimes."
+      ]
+    }
+  },
+  cinnamoroll: {
+    id: 'cinnamoroll',
+    name: 'Cinnamoroll',
+    spriteFile: 'cinamaroll.png',
+    portraitFile: 'cinamaroll.png',
+    dialogues: {
+      greeting: [
+        "Hi hi! I'm Cinnamoroll! It's super nice to meet you!",
+        "Whee! This fair is so much fun! Have you tried the sweets?",
+        "I flew here on the breeze, hoping to make new friends!",
+        "Do you want to float around with me for a bit?",
+        "Let's have a day full of fluffy clouds and happy thoughts!"
+      ],
+      finalSceneGreeting: [
+        "Yay! Hailey's party is the best!",
+        "I'm so happy to be here with everyone!"
+      ]
+    }
+  },
+  toga: {
+    id: 'toga',
+    name: 'Himiko Toga',
+    spriteFile: 'toga.PNG',
+    portraitFile: 'toga.PNG',
+    dialogues: {
+      greeting: [
+        "Hee hee! Look at all the happy people! So much good blood!",
+        "I just love fairs, don't you? Everyone's so... vibrant!",
+        "Are you having fun? You look like you'd be even cuter if you bled a little!",
+        "Let's be friends! I want to know everything about you... especially what you look like when you're excited!",
+        "Don't worry, I'll be gentle... maybe!"
+      ],
+      finalSceneGreeting: [
+        "Aww, this party is so cute! Almost makes me not want to stab anyone.",
+        "Hailey looks so happy! I love happy faces!"
+      ]
+    }
+  },
+  taylor: {
+    id: 'taylor',
+    name: 'Taylor Swift',
+    spriteFile: 'taylor.PNG',
+    portraitFile: 'taylor.PNG',
+    dialogues: {
+      greeting: [
+        "Hey! Welcome to the fair! It's been a long time coming!",
+        "Are you ready for it? This day is like a fairytale.",
+        "I hope you're having an enchanted time meeting everyone.",
+        "Just shake it off if anything feels overwhelming, and enjoy the moment!",
+        "Sparks are definitely flying at this celebration!"
+      ],
+      finalSceneGreeting: [
+        "This party is better than my wildest dreams!",
+        "So glad I could be here to celebrate with Hailey and all of you!"
+      ]
+    }
+  }
 };
 
 // Item data
@@ -391,7 +472,7 @@ export interface Tree {
   height: number; // Should match spriteSheet.height for collision
 }
 
-export const TREE_SPRITESHEET_SRC = '/assets/trees.png';
+export const TREE_SPRITESHEET_SRC = `${process.env.PUBLIC_URL}/assets/trees.png`;
 export const TREE_SPRITE_BASE_HEIGHT = 200; // All tree sprites are 200px tall
 export const TREE_SPRITE_BASE_WIDTH = 100; // All tree sprites are 100px wide
 
@@ -410,7 +491,7 @@ export interface Flower {
   height: number; // Rendered height
 }
 
-export const FLOWER_SPRITESHEET_SRC = '/assets/flowers.png';
+export const FLOWER_SPRITESHEET_SRC = `${process.env.PUBLIC_URL}/assets/flowers.png`;
 
 // Define the original, larger dimensions of a single flower graphic on the spritesheet
 // These values should match what they were when flower rendering worked correctly.
