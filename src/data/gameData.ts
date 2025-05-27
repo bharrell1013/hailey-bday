@@ -71,26 +71,38 @@ export const characters: Record<string, Character> = {
     portraitFile: 'char1.png', // Just the filename, not the full path
     dialogues: {
       greeting: [
-        "Hey, you! What are you looking at?",
-        "Want to try the game? I bet you CAN'T beat me!"
+        "Oi! You finally showed up!",
+        "This is MY rhythm booth - and it's gonna blow your mind!",
+        "The beats are EXPLOSIVE and the timing's gotta be PERFECT!",
+        "Think you can handle the intensity? HAH!",
+        "Come on then! Show me what you've got, extras!"
       ],
       gameWin: [
-        "Tch! You just got lucky. Here's your prize.",
-        "Don't get cocky about it!"
+        "WHAT?! That was... actually pretty damn good!",
+        "Tch! Fine, take your stupid prize. You earned it, I guess."
       ],
       gameLoss: [
-        "HA! Just as I expected! You're not at my level yet.",
-        "Try again if you dare!"
+        "HAH! Too fast for you, wasn't it?!",
+        "Don't look so pathetic! Try again if you've got the guts!"
       ],
       fortunes: [
         "Your future shows... EXPLOSIONS! Big ones!",
         "I predict you'll face a challenge soon. Don't you DARE back down!",
         "Someone is thinking about you... probably wondering how you're so WEAK!",
-        "Your lucky color today is... ORANGE! Like EXPLOSIONS!"
+        "Your lucky color today is... ORANGE! Like EXPLOSIONS!",
+        "I see... a lot of LOSING in your future! Unless you get stronger!",
+        "The spirits say you need to STOP BEING SO DAMN WEAK!",
+        "Your destiny involves... getting DESTROYED by someone amazing! That's me!",
+        "I predict you'll meet someone EXPLOSIVE today... obviously that's ME!",
+        "The future holds many battles for you. Try not to lose them ALL!",
+        "Someone incredible will change your life... and that someone is OBVIOUSLY ME!"
       ],
       finalSceneGreeting: [
-        "Hmph. So you actually made it. Impressive... for you.",
-        "Don't think this means you're better than me!"
+        "Oi! So you actually made it here.",
+        "I saw you at my booth - not completely terrible, I guess.",
+        "Getting everyone together like this... tch, whatever.",
+        "This whole thing is... fine. I suppose.",
+        "Don't think this means anything special, got it?!"
       ]
     }
   },
@@ -101,22 +113,37 @@ export const characters: Record<string, Character> = {
     portraitFile: 'char2.png',
     dialogues: {
       greeting: [
-        "Need something?"
+        "You're here for the memory game?",
+        "It's about remembering patterns. Nothing too complicated.",
+        "The images seem to be of things that are important to you.",
+        "Pay attention. Don't rush it.",
+        "...Let's see how you do."
       ],
       gameWin: [
-        "Hmph. Take it.",
-        "You did alright.",
-        "Not bad. You actually won. Impressive.",
-        "Persistence pays off, I guess. Here."
+        "Hmm. Not bad.",
+        "Here. You did well enough."
       ],
       gameLoss: [
-        "As expected.",
-        "Try harder next time."
+        "That's what happens when you don't focus.",
+        "Try again. And actually pay attention this time."
       ],
-      fortunes: [],
+      fortunes: [
+        "Your future is... clouded. But that's not necessarily bad.",
+        "I see someone important in your path ahead.",
+        "A difficult choice awaits you. Trust your instincts.",
+        "Your memory will serve you well in the coming days.",
+        "Something you've forgotten will become important again.",
+        "The shadows reveal... a pleasant surprise coming your way.",
+        "Your patience will be tested, but rewarded.",
+        "I sense a strong bond forming in your near future.",
+        "A moment of clarity will come when you least expect it.",
+        "The spirits suggest you pay attention to small details."
+      ],
       finalSceneGreeting: [
-        "You've done well. It's good to see everyone together.",
-        "Congratulations."
+        "So you made it here too.",
+        "I saw you at my booth earlier. You did... adequately.",
+        "This gathering... it's not terrible.",
+        "Everyone seems... satisfied with this arrangement."
       ]
     }
   },
@@ -126,17 +153,39 @@ export const characters: Record<string, Character> = {
     spriteFile: 'char3.png',
     portraitFile: 'char3.png',
     dialogues: {
-      greeting: ["Oi, brat. What do you want?"],
-      gameWin: [
-        "Tch. Don't get it twisted.",
-        "Satisfactory. You can have this.",
-        "Hmph. Better than I expected from you."
+      greeting: [
+        "Tch. You found this place.",
+        "It's a whack-a-mole game. Except it's boyfriends.",
+        "Hit the targets when they pop up. Don't miss.",
+        "Keep it clean and precise. No sloppy movements.",
+        "Get on with it already."
       ],
-      gameLoss: ["Clean this mess up."],
-      fortunes: ["Your future is... clean."],
+      gameWin: [
+        "Hmph. Better than I expected.",
+        "Take it. You didn't completely embarrass yourself."
+      ],
+      gameLoss: [
+        "Pathetic. Your timing is all wrong.",
+        "Again. And this time, don't be so damn sloppy."
+      ],
+      fortunes: [
+        "Your future is... clean.",
+        "I see a lot of cleaning in your future. Good.",
+        "The tea leaves say you need to organize your life better.",
+        "Your destiny involves... less mess and more discipline.",
+        "I predict you'll learn the value of precision soon.",
+        "The spirits suggest you clean up your act. Literally.",
+        "Your future holds... someone who will teach you proper standards.",
+        "I see order coming to your chaotic existence.",
+        "The cards reveal you'll meet someone with impeccable standards.",
+        "Your path leads to... a much cleaner way of living."
+      ],
       finalSceneGreeting: [
-        "Oi. You finally showed up. Took you long enough.",
-        "Not bad, brat. You actually managed to pull it off."
+        "Tch. You're here too.",
+        "I saw you at my booth. Wasn't completely awful.",
+        "This whole gathering thing... it's organized, I'll give you that.",
+        "Everyone's here and it's... clean enough.",
+        "Fine. You did decent work today."
       ]
     }
   },
@@ -146,12 +195,38 @@ export const characters: Record<string, Character> = {
     spriteFile: 'char4.png',
     portraitFile: 'char4.png',
     dialogues: {
-      greeting: ["...?"],
-      gameWin: ["...!"],
-      gameLoss: ["..."],
-      fortunes: ["...your... future... is... hidden..."],
+      greeting: [
+        "...?",
+        "...hello...?",
+        "...I'm still... working on this...",
+        "...this booth isn't... ready yet...",
+        "...but... we could still... hang out...?"
+      ],
+      gameWin: [
+        "...!",
+        "...wow... you did it...!"
+      ],
+      gameLoss: [
+        "...",
+        "...it's okay... try again...?"
+      ],
+      fortunes: [
+        "...your... future... is... hidden...",
+        "...I see... happiness... coming...",
+        "...someone... cares about you... deeply...",
+        "...your kindness... will be... rewarded...",
+        "...a surprise... awaits you... soon...",
+        "...the shadows... whisper... good things...",
+        "...love... surrounds you... always...",
+        "...your heart... is... beautiful...",
+        "...friendship... will... bloom...",
+        "...joy... is... in your... future..."
+      ],
       finalSceneGreeting: [
         "...You... came...",
+        "...everyone... is here... together...",
+        "...this makes me... so happy...",
+        "...thank you... for including me...",
         "...! <3"
       ]
     }
@@ -163,19 +238,21 @@ export const characters: Record<string, Character> = {
     portraitFile: 'char5.png',
     dialogues: {
       greeting: [
-        "*purrs* Welcome to my Tower Defense game!",
-        "Meow! Want to help defend my territory from those pesky mice?",
-        "*stretches* I've been waiting for a challenger all day!"
+        "*purrs* Welcome to my territory, human!",
+        "Meow! Those pesky mice keep trying to invade my space.",
+        "You'll help me defend it, won't you? *hopeful meow*",
+        "*stretches* Place towers to stop the mice waves!",
+        "Let's show them who rules this place! *excited tail swish*"
       ],
       gameWin: [
-        "*happy purr* Excellent work, human! You've earned my respect!",
-        "Meow meow! You're quite the strategist - almost as clever as a cat!",
-        "*head bonks affectionately* Well done! The mice didn't stand a chance!"
+        "*happy purr* Excellent hunting, human! You're almost as good as a cat!",
+        "Meow meow! Those mice didn't stand a chance!",
+        "*head bonks affectionately* Here's your reward - you've earned it!"
       ],
       gameLoss: [
-        "*disappointed meow* Those mice got past your defenses...",
+        "*disappointed meow* Those sneaky mice got past us...",
         "*flicks tail* Don't worry, even the best cats miss their prey sometimes.",
-        "*gentle purr* Try again? I believe you can do better!"
+        "*gentle purr* Try again? I believe you can catch them all!"
       ],
       fortunes: [
         "I see... many successful hunts in your future! *purrs*",
