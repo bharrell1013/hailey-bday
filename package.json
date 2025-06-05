@@ -12,6 +12,7 @@
     "eject": "react-scripts eject"
   },
   "dependencies": {
+    "@google/genai": "^1.4.0",
     "@tonejs/midi": "^2.0.28",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

@@ -122,22 +122,29 @@
 }
 
 .mole-image {
-  width: 90px;
+  width: 90px; 
   height: 90px;
   object-fit: cover;
   border-radius: 50%;
-  transition: transform 0.2s ease-in-out;
-  position: absolute;
-  bottom: -90px; /* Start below the hole */
+  position: absolute; 
+  top: 5px; /* Center the 90px image in the 100px hole */
+  left: 5px; /* Center the 90px image in the 100px hole */
+  transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out;
+  opacity: 0; /* Hidden by default */
+  transform: scale(0.5); /* Slightly scaled down when hidden */
+  pointer-events: none; /* Not interactive when hidden */
+  /* background-color: lime; */ /* REMOVED: Temporary lime background */
 }
 
 .whack-a-bf-hole.active .mole-image {
-  transform: translateY(-90px); /* Move up by its full height to be centered */
+  opacity: 1; /* Visible when active */
+  transform: scale(1); /* Full size when active */
+  pointer-events: auto; /* Interactive when active */
 }
 
 .whack-a-bf-hole.whacked .mole-image {
-  transform: translateY(0); /* Move back down when whacked */
-  opacity: 0;
+  opacity: 0; /* Still hide when whacked */
+  transform: scale(0.5) translateY(20px); 
 }
 
 .whack-a-bf-hole:hover:not(.active):not(.whacked) {

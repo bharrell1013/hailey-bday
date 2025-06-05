@@ -3,16 +3,23 @@ import './WhackABfGame.css';
 import { useGame } from '../contexts/GameContext'; // Corrected import path
 import flowerDanceAudio from '../assets/audio/09. Flower Dance.mp3'; // Import the new audio file
 
-// Update image paths to use public directory
-const bailey1 = '/assets/whack-a-bf/bailey1.png';
-const bailey2 = '/assets/whack-a-bf/bailey2.png';
-const bailey3 = '/assets/whack-a-bf/bailey3.png';
+// Import images from the new src/assets location
+import bailey1img from '../assets/whack-a-bf/bailey1.png';
+import bailey2img from '../assets/whack-a-bf/bailey2.png';
+import bailey3img from '../assets/whack-a-bf/bailey3.png';
+
+// Define image sources directly using the imported variables
+const baileyImageSources = [
+  bailey1img,
+  bailey2img,
+  bailey3img,
+];
 
 interface MoleState {
   id: number;
   isActive: boolean;
-  isWhacked: boolean; // To show a temporary 'whacked' state/image
-  imageIndex: number; // 0, 1, or 2 for the three Bailey images
+  isWhacked: boolean;
+  imageSrc: string; // Changed from imageIndex to imageSrc
 }
 
 interface WhackABfGameProps {
@@ -33,7 +40,7 @@ const initializeMoles = (): MoleState[] => {
     id: index,
     isActive: false,
     isWhacked: false,
-    imageIndex: 0,
+    imageSrc: baileyImageSources[0], // Default image, can be any or empty
   }));
 };
 
@@ -70,18 +77,16 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     const availableMoles = moles.filter(mole => !mole.isActive);
     if (availableMoles.length === 0) return;
 
-    const randomIndex = Math.floor(Math.random() * availableMoles.length);
-    const moleToActivate = availableMoles[randomIndex];
-    const randomImageIndex = Math.floor(Math.random() * 3); // Randomly select one of the three images
-    console.log(`[WhackABfGame] activateRandomMole: Activating mole id ${moleToActivate.id} with image ${randomImageIndex}`, moles);
+    const randomIndexInAvailable = Math.floor(Math.random() * availableMoles.length);
+    const moleToActivate = availableMoles[randomIndexInAvailable];
+    const randomImageSrc = baileyImageSources[Math.floor(Math.random() * baileyImageSources.length)];
+    
+    console.log(`[WhackABfGame] Activating mole id ${moleToActivate.id} with imageSrc: ${randomImageSrc}`);
 
     setMoles(prevMoles => {
-      console.log('[WhackABfGame] setMoles in activateRandomMole - prevMoles:', prevMoles);
-      const newMoles = prevMoles.map(mole =>
-        mole.id === moleToActivate.id ? { ...mole, isActive: true, isWhacked: false, imageIndex: randomImageIndex } : mole
+      return prevMoles.map(mole =>
+        mole.id === moleToActivate.id ? { ...mole, isActive: true, isWhacked: false, imageSrc: randomImageSrc } : mole
       );
-      console.log('[WhackABfGame] setMoles in activateRandomMole - newMoles:', newMoles);
-      return newMoles;
     });
 
     // Automatically hide the mole after a duration if not whacked
@@ -261,22 +266,26 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
               <span>Time Left: {timeLeft}s</span>
             </div>
             <div className="whack-a-bf-grid">
-              {moles.map(mole => (
-                <div
-                  key={mole.id}
-                  className={`whack-a-bf-hole ${mole.isActive ? 'active' : ''} ${mole.isWhacked ? 'whacked' : ''}`}
-                  onClick={() => handleMoleWhack(mole.id)}
-                >
-                  {mole.isActive && !mole.isWhacked && (
-                    <img 
-                      src={[bailey1, bailey2, bailey3][mole.imageIndex]} 
-                      alt="Bailey"
-                      className="mole-image"
-                    />
-                  )}
-                  {mole.isWhacked && <div className="whacked-shape">💥</div>}
-                </div>
-              ))}
+              {moles.map(mole => {
+                // ADD CONSOLE LOG HERE
+                console.log(`[WhackABfGame] Rendering mole: ID=${mole.id}, isActive=${mole.isActive}, isWhacked=${mole.isWhacked}, imageSrc=${mole.imageSrc}`);
+                return (
+                  <div
+                    key={mole.id}
+                    className={`whack-a-bf-hole ${mole.isActive ? 'active' : ''} ${mole.isWhacked ? 'whacked' : ''}`}
+                    onClick={() => handleMoleWhack(mole.id)}
+                  >
+                    {mole.isActive && !mole.isWhacked && (
+                      <img 
+                        src={mole.imageSrc}
+                        alt="Bailey"
+                        className="mole-image"
+                      />
+                    )}
+                    {mole.isWhacked && <div className="whacked-shape">💥</div>}
+                  </div>
+                );
+              })}
             </div>
           </>
         )}

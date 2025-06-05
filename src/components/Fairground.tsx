@@ -270,7 +270,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     //   width: FLOWER_RENDER_WIDTH, // Use render width for collision
     //   height: FLOWER_RENDER_HEIGHT, // Use render height for collision
     // })),
-  ], [placedJunimos, junimosFound, placedTrees, placedFlowers, placedRoamingNPCs]); // booths are static, added placedRoamingNPCs
+  ], [placedJunimos, junimosFound, placedTrees, placedRoamingNPCs]); // booths are static, REMOVED placedFlowers, added placedRoamingNPCs
 
   // Calculate the actual world area being displayed due to zoom
   const displayAreaWidth = viewportSize.width / ZOOM_FACTOR;
@@ -726,7 +726,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     }
     // Reverted: No longer stopping movement or clearing keys when finalSceneActive is true.
     // The existing keyboard listeners should correctly manage isMoving state.
-  }, [playerPosition, townSquareUnlocked, finalSceneActive, setFinalSceneActive, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT]);
+  }, [playerPosition, townSquareUnlocked, finalSceneActive, setFinalSceneActive]);
 
   // --- Movement Loop ---
   const movePlayer = useCallback(() => {
@@ -821,7 +821,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         : prevPos;
     });
     animationFrameId.current = requestAnimationFrame(movePlayer);
-  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, collidableObjects, checkCollision]);
+  }, [setPlayerPosition, worldSize.width, worldSize.height, AVATAR_WIDTH, AVATAR_HEIGHT, collidableObjects]);
 
   // --- Keyboard Listeners & Loop Control ---
   useEffect(() => {
@@ -908,7 +908,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       // Avoid setting state in cleanup if component might unmount rapidly
       // setIsMoving(false); 
     };
-  }, [setDirection, setIsMoving, movePlayer, currentGameBoothId, checkCollision]); // Replaced game open states with currentGameBoothId
+  }, [setDirection, setIsMoving, movePlayer, currentGameBoothId, isMoving]); // ADDED isMoving, REMOVED checkCollision
 
   // Style for the fairground area (viewport)
   const fairgroundStyle: React.CSSProperties = {
@@ -1128,7 +1128,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         }}
       />
     );
-  }), [newDecorations]);
+  }), []); // newDecorations is static game data
 
   // --- Mini Game Handling ---
   const handleOpenMiniGame = useCallback((boothId: string) => {
@@ -1188,7 +1188,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
     >
       {booth.name}
     </div>
-  )), [booths, handleOpenMiniGame]);
+  )), [handleOpenMiniGame]); // booths is static game data
 
   // Create NPC elements from the game data
   const npcElements = useMemo(() => {
@@ -1311,7 +1311,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
       }
     }
     return elements;
-  }, [booths, playerPosition, AVATAR_HEIGHT, finalSceneActive, placedRoamingNPCs, characters, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT, ME_NPC_ID]);
+  }, [playerPosition, AVATAR_HEIGHT, finalSceneActive, placedRoamingNPCs]); // Removed static data & constants: booths, characters, TS_X, TS_Y, TS_WIDTH, TS_HEIGHT, ME_NPC_ID
   
   // Create Junimo elements
   const junimoElements = useMemo(() => {
@@ -1447,7 +1447,7 @@ const Fairground: React.FC<FairgroundProps> = () => {
         {isCompleted ? '✔' : ''}
       </div>
     );
-  }), [booths, boothStates, minimapScale]);
+  }), [boothStates, minimapScale]); // Removed static booths data
 
   // --- NEW: Roaming NPC indicators on minimap ---
   const roamingNpcIndicators = useMemo(() => placedRoamingNPCs.map((npc) => {

@@ -272,7 +272,7 @@ export const characters: Record<string, Character> = {
   // Placeholder for "Me" NPC for the final scene
   me_npc: {
     id: 'me_npc',
-    name: 'Hailey', // CHANGE THIS TO YOUR NAME!
+    name: 'Bailey',
     spriteFile: 'char6.png', // Placeholder, you can change this
     portraitFile: 'char6.png', // Placeholder, you can change this
     dialogues: {
