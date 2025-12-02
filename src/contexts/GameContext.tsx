@@ -146,7 +146,7 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     backgroundAudioRef.current = new Audio(backgroundMusicFile);
     backgroundAudioRef.current.loop = true;
-    backgroundAudioRef.current.oncanplaythrough = () => console.log("Background music can play through.");
+    backgroundAudioRef.current.oncanplaythrough = () => {};
     backgroundAudioRef.current.onerror = (e) => console.error("Error with background audio element:", e);
     return () => {
       backgroundAudioRef.current?.pause();
@@ -157,7 +157,7 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     endingSceneAudioRef.current = new Audio(endingSceneMusicFile);
     endingSceneAudioRef.current.loop = true;
-    endingSceneAudioRef.current.oncanplaythrough = () => console.log("Ending scene music can play through.");
+    endingSceneAudioRef.current.oncanplaythrough = () => {};
     endingSceneAudioRef.current.onerror = (e) => console.error("Error with ending scene audio element:", e);
     return () => {
       endingSceneAudioRef.current?.pause();
@@ -167,28 +167,19 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
 
   const playBackgroundMusic = useCallback(() => {
     if (isEndingMusicPlaying) {
-      console.log("PlayBackgroundMusic: Ending scene music is active, not starting main background music.");
       return;
     }
-    console.log("Attempting to play background music...");
     if (backgroundAudioRef.current) {
-      console.log("Audio element exists. Current src:", backgroundAudioRef.current.src);
-      console.log("Audio readyState:", backgroundAudioRef.current.readyState);
-      console.log("Audio networkState:", backgroundAudioRef.current.networkState);
-
       Tone.start().then(() => {
-        console.log("Tone.js audio context started by playBackgroundMusic.");
         const playPromise = backgroundAudioRef.current?.play();
         if (playPromise !== undefined) {
           playPromise.then(_ => {
-            console.log("Background music playback started successfully.");
             setIsBackgroundMusicPlaying(true);
           }).catch(error => {
             console.error("Error trying to play background music:", error);
             setIsBackgroundMusicPlaying(false);
           });
         } else {
-          console.log("Play promise is undefined (audio element might not be ready or play() not available).");
           setIsBackgroundMusicPlaying(false);
         }
       }).catch(error => {
@@ -196,31 +187,24 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         const playPromise = backgroundAudioRef.current?.play();
         if (playPromise !== undefined) {
           playPromise.then(_ => {
-            console.log("Background music playback started successfully (Tone.start failed but HTML audio play attempted).");
             setIsBackgroundMusicPlaying(true);
           }).catch(err => {
             console.error("Error trying to play background music (after Tone.start failed):", err);
             setIsBackgroundMusicPlaying(false);
           });
         } else {
-           console.log("Play promise is undefined (audio element might not be ready or play() not available, after Tone.start failed).");
            setIsBackgroundMusicPlaying(false);
         }
       });
     } else {
-      console.log("Background audio ref is not current. Cannot play.");
       setIsBackgroundMusicPlaying(false);
     }
   }, [isEndingMusicPlaying, setIsBackgroundMusicPlaying]);
 
   const pauseBackgroundMusic = useCallback(() => {
-    console.log("Attempting to pause background music...");
     if (backgroundAudioRef.current) {
       backgroundAudioRef.current.pause();
-      console.log("Background music paused.");
       setIsBackgroundMusicPlaying(false);
-    } else {
-      console.log("Background audio ref is not current. Cannot pause.");
     }
   }, [setIsBackgroundMusicPlaying]);
 
@@ -246,28 +230,23 @@ export const GameProvider = ({ children }: { children: ReactNode }) => {
         setIsEndingMusicPlaying(false);
       });
     } else {
-      console.log("Ending scene audio ref is not current. Cannot play.");
       setIsEndingMusicPlaying(false);
     }
   }, [pauseBackgroundMusic, setIsEndingMusicPlaying]);
 
   const stopEndingSceneMusic = useCallback(() => {
     if (endingSceneAudioRef.current) {
-      console.log("Attempting to stop ending scene music...");
       endingSceneAudioRef.current.pause();
       endingSceneAudioRef.current.currentTime = 0;
-      console.log("Ending scene music stopped.");
       setIsEndingMusicPlaying(false);
     }
   }, [setIsEndingMusicPlaying]);
 
   useEffect(() => {
     if (finalSceneActive) {
-      console.log("Final scene activated. Playing ending music.");
       playEndingSceneMusic();
     } else {
       if (isEndingMusicPlaying) {
-          console.log("Final scene deactivated. Stopping ending music and attempting to resume background music.");
           stopEndingSceneMusic();
           playBackgroundMusic();
       }

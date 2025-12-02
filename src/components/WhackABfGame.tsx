@@ -80,8 +80,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     const randomIndexInAvailable = Math.floor(Math.random() * availableMoles.length);
     const moleToActivate = availableMoles[randomIndexInAvailable];
     const randomImageSrc = baileyImageSources[Math.floor(Math.random() * baileyImageSources.length)];
-    
-    console.log(`[WhackABfGame] Activating mole id ${moleToActivate.id} with imageSrc: ${randomImageSrc}`);
 
     setMoles(prevMoles => {
       return prevMoles.map(mole =>
@@ -105,7 +103,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
   const scheduleNextMole = useCallback(() => {
     if (gameState !== 'playing') return;
     const interval = Math.random() * (MAX_MOLE_INTERVAL_MS - MIN_MOLE_INTERVAL_MS) + MIN_MOLE_INTERVAL_MS;
-    console.log(`[WhackABfGame] scheduleNextMole: Next mole in ${interval.toFixed(0)}ms`);
     moleActivationTimerRef.current = setTimeout(() => {
       activateRandomMole();
       scheduleNextMole(); // Schedule the next one
@@ -113,7 +110,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
   }, [gameState, activateRandomMole]);
 
   const startGame = () => {
-    console.log('[WhackABfGame] startGame called');
     setScore(0);
     setTimeLeft(GAME_DURATION_SECONDS);
     setMoles(initializeMoles());
@@ -122,22 +118,18 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
 
     wasMainBgMusicPlaying.current = isBackgroundMusicPlaying;
     if (wasMainBgMusicPlaying.current) {
-      console.log("[WhackABfGame] Main background music was playing. Pausing it.");
       pauseBackgroundMusic();
     }
     gameAudioRef.current?.play().catch(e => console.error("Error playing WhackABf game audio:", e));
-    console.log("[WhackABfGame] Started Flower Dance audio.");
   };
 
   const stopGameMusic = useCallback(() => {
-    if (gameAudioRef.current) {
-      gameAudioRef.current.pause();
-      gameAudioRef.current.currentTime = 0;
-      console.log("[WhackABfGame] Stopped Flower Dance audio.");
-    }
-    if (wasMainBgMusicPlaying.current) {
-      console.log("[WhackABfGame] Main background music was playing. Resuming it.");
-      playBackgroundMusic();
+      if (gameAudioRef.current) {
+        gameAudioRef.current.pause();
+        gameAudioRef.current.currentTime = 0;
+      }
+      if (wasMainBgMusicPlaying.current) {
+        playBackgroundMusic();
     }
   }, [playBackgroundMusic]); // pauseBackgroundMusic is not needed here as we only resume main BG
 
@@ -159,7 +151,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
         }
         // Mark the game as played when the timer runs out and game is over
         updateBoothState(boothId, { gamePlayed: true });
-        console.log(`[WhackABfGame] Game over for booth ${boothId}. Marked as played.`);
     }
   }, [score, highScore, boothId, updateBoothState, stopGameMusic]);
 
@@ -169,7 +160,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
         setTimeLeft(prevTime => {
           if (prevTime <= 1) {
             if (gameTimerRef.current) clearInterval(gameTimerRef.current);
-            console.log('[WhackABfGame] Time up, stopping game from timer effect');
             stopGame(true);
             return 0;
           }
@@ -186,7 +176,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
 
   useEffect(() => {
     if (gameState === 'playing') {
-      console.log('[WhackABfGame] gameState is playing, calling scheduleNextMole from useEffect');
       scheduleNextMole();
     }
     return () => {
@@ -199,7 +188,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
   // Cleanup on unmount - ensure game music is stopped and main BG music is potentially resumed
   useEffect(() => {
     return () => {
-        console.log("[WhackABfGame] Unmounting. Performing cleanup.");
         stopGameMusic();
     };
   }, [stopGameMusic]);
@@ -240,9 +228,6 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
     startGame();     // Start a new game, which will start its own music.
   };
 
-  console.log('[WhackABfGame] Rendering with moles state:', moles);
-  console.log('[WhackABfGame] Current gameState:', gameState);
-
   return (
     <div className="whack-a-bf-overlay">
       <div className={`whack-a-bf-container ${gameState === 'gameOver' ? 'game-over' : ''}`}>
@@ -266,10 +251,7 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
               <span>Time Left: {timeLeft}s</span>
             </div>
             <div className="whack-a-bf-grid">
-              {moles.map(mole => {
-                // ADD CONSOLE LOG HERE
-                console.log(`[WhackABfGame] Rendering mole: ID=${mole.id}, isActive=${mole.isActive}, isWhacked=${mole.isWhacked}, imageSrc=${mole.imageSrc}`);
-                return (
+              {moles.map(mole => (
                   <div
                     key={mole.id}
                     className={`whack-a-bf-hole ${mole.isActive ? 'active' : ''} ${mole.isWhacked ? 'whacked' : ''}`}
@@ -284,8 +266,7 @@ const WhackABfGame: React.FC<WhackABfGameProps> = ({ boothId, onClose }) => {
                     )}
                     {mole.isWhacked && <div className="whacked-shape">💥</div>}
                   </div>
-                );
-              })}
+              ))}
             </div>
           </>
         )}
