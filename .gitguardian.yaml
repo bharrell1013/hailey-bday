@@ -1,0 +1,24 @@
+# GitGuardian configuration file
+# This file tells GitGuardian to ignore certain paths and branches
+
+# Ignore the gh-pages branch entirely (where built files with API keys are deployed)
+paths-ignore:
+  - "**/build/**"
+  - "**/static/js/**"
+  - "**/*.js.map"
+
+# Ignore specific branches
+branches-ignore:
+  - "gh-pages"
+
+# Allowlist: Mark this API key as safe since it's domain-restricted
+# The key is intentionally included in client-side builds and restricted to bharrell1013.github.io
+allowlist:
+  - name: "Gemini API Key in build files"
+    matches:
+      - "AIzaSy.*"
+    paths:
+      - "**/build/**"
+      - "**/static/js/**"
+    reason: "API key is domain-restricted and intentionally included in client-side React build"
+
